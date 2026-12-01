@@ -333,3 +333,26 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Geoman toolbar: render the button title as a visible label next to buttons whose
+   className contains "pm-labeled". Geoman re-creates the button DOM on every addControls(),
+   so this is done in CSS instead of appending elements in JS. */
+.leaflet-pm-toolbar .button-container:has(.pm-labeled) {
+    position: relative;
+}
+
+.leaflet-pm-toolbar .button-container:has(.pm-labeled)::before {
+    content: attr(title);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: white;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+    color: #333;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+}

@@ -49,7 +49,7 @@ class MyMap {
 
   _initMap() {
     this._log('_initMap()')
-    const osmUrl = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key='+this.settings.carto_api_token;
+    const osmUrl = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=' + this.settings.carto_api_token;
     const osmAttrib = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
     // Add CartoDB light tile layer
     this.osm = L.tileLayer(osmUrl, {
@@ -159,8 +159,8 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "moveModeCustom",
       block: "custom",
-      title: "Move Polygon",
-      className: "leaflet-pm-icon-drag",
+      title: "Verschiebe Fläche",
+      className: "leaflet-pm-icon-drag pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.MOVE);
@@ -170,8 +170,9 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "rotatelModeCustom",
       block: "custom",
-      title: "Rotate Polygon",
-      className: "leaflet-pm-icon-rotate",
+      title: "Drehe Fläche",
+      // pm-labeled: show the title as visible text next to the button (see input.css)
+      className: "leaflet-pm-icon-rotate pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.ROTATE);
@@ -180,8 +181,8 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "editModeCustom",
       block: "custom",
-      title: "Edit Polygon Verticies",
-      className: "leaflet-pm-icon-edit",
+      title: "Editiere die Flächenknoten",
+      className: "leaflet-pm-icon-edit pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.EDIT);
@@ -191,7 +192,7 @@ class MyMap {
       name: "cancelEditModeCustom",
       block: "custom",
       title: "Änderung rückgängig machen",
-      className: "leaflet-pm-icon-delete",
+      className: "leaflet-pm-icon-delete pm-labeled ",
       toggle: false,
       onClick: () => {
         this.disableDraw();
@@ -201,7 +202,7 @@ class MyMap {
       name: "saveCurrentChanges",
       block: "custom",
       title: "Änderung Speichern",
-      className: "leaflet-pm-icon-polygon",
+      className: "leaflet-pm-icon-polygon pm-labeled ",
       toggle: false,
       onClick: () => {
         this.finishDraw();
@@ -356,7 +357,7 @@ class MyMap {
         }
       });
 
-    this._log(`toggled on hovers() took ${(performance.now() - _drawStart).toFixed(1)}ms for ${geometries.length} geometries`);
+      this._log(`toggled on hovers() took ${(performance.now() - _drawStart).toFixed(1)}ms for ${geometries.length} geometries`);
       if (this.map.pm.controlsVisible()) this.map.pm.toggleControls();
     } else {
       // # enable draw controls
