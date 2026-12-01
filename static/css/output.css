@@ -1306,6 +1306,22 @@
   .rounded-xs {
     border-radius: var(--radius-xs);
   }
+  .rounded-t-\[6px\] {
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+  }
+  .rounded-t-\[7px\] {
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+  }
+  .rounded-t-\[9px\] {
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+  }
+  .rounded-t-\[20px\] {
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+  }
   .rounded-tl-lg {
     border-top-left-radius: var(--radius);
   }
@@ -1487,6 +1503,9 @@
   }
   .bg-\[\#f1f5f9\] {
     background-color: #f1f5f9;
+  }
+  .bg-\[\#f8fa00\] {
+    background-color: #f8fa00;
   }
   .bg-\[\#f8fafc\] {
     background-color: #f8fafc;
@@ -3429,6 +3448,16 @@
       @supports (color: color-mix(in lab, red, red)) {
         background-color: color-mix(in oklab, var(--color-white) 6%, transparent);
       }
+    }
+  }
+  .\[\&_\.cotton_list\]\:rounded-\[7px\] {
+    & .cotton list {
+      border-radius: 7px;
+    }
+  }
+  .\[\&_\.cotton-list\]\:rounded-\[7px\] {
+    & .cotton-list {
+      border-radius: 7px;
     }
   }
   .\[\&_svg\]\:pointer-events-none {

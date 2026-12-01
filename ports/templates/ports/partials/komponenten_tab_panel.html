@@ -116,7 +116,7 @@
     </div>
 
     {% partialdef user-template-list  inline %}
-    <div id="user_template_list" class="border border-[#cbd5e1] rounded-[8px] bg-[#f8fafc] overflow-hidden"
+    <div id="user_template_list" class="border border-[#cbd5e1] rounded-[8px] bg-[#f8fafc] [&_.cotton-list]:rounded-[7px] "
         hx-get="{% url "ports:user_template_list" %}"
         hx-trigger="refresh-user-templates from:body"
         hx-swap="innerHTML"
@@ -132,7 +132,7 @@
         hx-on::trigger="dispatchEvent(new CustomEvent('show-detail-sidebar'));"
           >
         <c-slot name="title">
-      <div class="flex justify-between bg-[#f8fafc] p-[12px] border-b border-[#cbd5e1] size-full">
+      <div class="flex justify-between bg-[#f8fafc] p-[12px] border-b border-[#cbd5e1] rounded-t-[7px] size-full">
         <h4 class="font-semibold text-[14px] text-[#1e293b]">Vorlagen</h4>
       </div>
           </c-slot>
