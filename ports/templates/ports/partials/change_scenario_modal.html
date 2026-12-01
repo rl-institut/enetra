@@ -24,7 +24,7 @@
     <div class="flex flex-col gap-2">
       <label class="text-slate-800 text-sm font-semibold">Beschreibung</label>
       <textarea placeholder="Du kannst das Szenario beschreiben" name='description'
-                class="bg-white border border-slate-300 h-[88px] px-4 py-3 rounded w-full text-slate-800 text-sm outline-none resize-none placeholder-slate-400 focus:border-cyan-600 transition-colors">{{scenario.description}}</textarea>
+                class="bg-white border border-slate-300 h-[88px] px-4 py-3 rounded w-full text-slate-800 text-sm outline-none resize-none placeholder-slate-400 focus:border-cyan-600 transition-colors">{{scenario.description|default:""}}</textarea>
     </div>
 
     <div class="flex flex-col gap-2">

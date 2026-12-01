@@ -17,10 +17,16 @@
     <div class="select-none flex items-center justify-between">
       {% if status == "success" %}
       <span class="px-3 py-0.5 bg-green-100 text-green-800 text-xs font-semibold rounded-full">Berechnet</span>
-      {% elif status == "failure" %}
+      {% elif status == "failed" %}
       <span class="px-3 py-0.5 bg-red-100 text-red-800 text-xs font-semibold rounded-full">Fehlgeschlagen</span>
-      {% else %}
+      {% elif status == "waiting" %}
+      <span class="px-3 py-0.5 bg-slate-100 text-slate-800 text-xs font-semibold rounded-full">In Warteschlange</span>
+      {% elif status == "pending" %}
       <span class="px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">In Bearbeitung</span>
+      {% elif status == "outdated" %}
+      <span class="px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">Veraltet</span>
+      {% else %}
+      <span class="px-3 py-0.5 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">Unbekannter Status</span>
       {% endif %}
       <span class="text-xs text-slate-500">Zuletzt aktualisert: {{last_update|default:"Kein Update"}}</span>
     </div>
@@ -34,6 +40,22 @@
   {% else %}
   <div class="flex-1 flex flex-col justify-between gap-6">
     <p class="select-none text-sm text-cyan-800 leading-normal">Basis-Szenario, welches als Grundlage für Vergleiche dient</p>
+    <div class="select-none flex items-center justify-between">
+      {% if status == "success" %}
+      <span class="px-3 py-0.5 bg-green-100 text-green-800 text-xs font-semibold rounded-full">Berechnet</span>
+      {% elif status == "failed" %}
+      <span class="px-3 py-0.5 bg-red-100 text-red-800 text-xs font-semibold rounded-full">Fehlgeschlagen</span>
+      {% elif status == "waiting" %}
+      <span class="px-3 py-0.5 bg-slate-100 text-slate-800 text-xs font-semibold rounded-full">In Warteschlange</span>
+      {% elif status == "pending" %}
+      <span class="px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">In Bearbeitung</span>
+      {% elif status == "outdated" %}
+      <span class="px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">Veraltet</span>
+      {% else %}
+      <span class="px-3 py-0.5 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">Unbekannter Status</span>
+      {% endif %}
+      <span class="text-xs text-slate-500">Zuletzt aktualisert: {{last_update|default:"Kein Update"}}</span>
+    </div>
     {% if project.scenario_set.first.result %}
       <a href="{% url 'ports:ergebnisse' project.scenario_set.first.internal_id %}" class="select-none flex-1 px-6 py-2 bg-cyan-100 hover:bg-cyan-200 transition-colors duration-150 rounded-full flex justify-center items-center gap-3 cursor-pointer">
         <i data-lucide="chart-line" class="w-4 h-4 text-cyan-800"></i>
