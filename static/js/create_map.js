@@ -209,7 +209,7 @@ class MyMap {
       },
     });
     // make the map explicitly german for default help/tooltexts
-    this.map.pm.setLang("de")
+    this.map.pm.setLang("de");
 
     // Do we want custom edit handlers?
     // changing the default css could also be an option
