@@ -159,7 +159,7 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "moveModeCustom",
       block: "custom",
-      title: "Verschiebe Fläche",
+      title: "Fläche verschieben",
       className: "leaflet-pm-icon-drag pm-labeled ",
       toggle: false,
       onClick: () => {
@@ -170,7 +170,7 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "rotatelModeCustom",
       block: "custom",
-      title: "Drehe Fläche",
+      title: "Fläche drehen",
       // pm-labeled: show the title as visible text next to the button (see input.css)
       className: "leaflet-pm-icon-rotate pm-labeled ",
       toggle: false,
@@ -181,7 +181,7 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "editModeCustom",
       block: "custom",
-      title: "Editiere die Flächenknoten",
+      title: "Flächenknoten editieren",
       className: "leaflet-pm-icon-edit pm-labeled ",
       toggle: false,
       onClick: () => {
@@ -191,7 +191,7 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "cancelEditModeCustom",
       block: "custom",
-      title: "Änderung rückgängig machen",
+      title: "Letzte Änderung rückgängig machen",
       className: "leaflet-pm-icon-delete pm-labeled ",
       toggle: false,
       onClick: () => {
@@ -201,13 +201,15 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "saveCurrentChanges",
       block: "custom",
-      title: "Änderung Speichern",
+      title: "Änderungen speichern",
       className: "leaflet-pm-icon-polygon pm-labeled ",
       toggle: false,
       onClick: () => {
         this.finishDraw();
       },
     });
+    // make the map explicitly german for default help/tooltexts
+    this.map.pm.setLang("de")
     // Do we want custom edit handlers?
     // changing the default css could also be an option
     // .leaflet-editing-icon {
