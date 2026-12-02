@@ -10,11 +10,11 @@ margin-bottom: 8px"
     {{ icon }}
     <div>
         <div class="font-['Inter',sans-serif] font-semibold text-[14px] text-[#1e293b]">
-            {{ title|default:"Kein Titel" }}
+            {{ instance.name|default:"Kein Titel" }}
         </div>
 
         <div class="font-['Inter',sans-serif] text-[12px] text-[#64748b]">
-            {{ instance.name|default:"Kein Name" }}
+            {{ instance.verbose_name|default:"Kein Name" }}
         </div>
     </div>
 <div
