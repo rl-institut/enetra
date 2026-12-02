@@ -1647,9 +1647,7 @@ class DetailsView(View):
             "ports/partials/update_delete_create_scenario_item.html",
             self.context,
         )
-        response["HX-Trigger"] = "map-redraw"
-        response["HX-Trigger"] = "hide-detail-sidebar"
-
+        response["HX-Trigger"] = "map-redraw, hide-detail-sidebar"
         return response
 
     def multi_get(self, request, *args, **kwargs):
