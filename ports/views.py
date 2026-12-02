@@ -1626,13 +1626,20 @@ class DetailsView(View):
             response["HX-Reselect"] = "unset"
             response["HX-Reswap"] = "innerHTML"
             return response
+
         to_be_deleted = get_items_to_be_deleted([self.instance])
         deleted = []
+
         for item in to_be_deleted:
             deleted.append(DeletedItem.from_scenario_item(item))
+
         with atomic():
             DeletedItem.objects.bulk_create(deleted)
             self.instance.delete()
+            if hasattr(self.instance, "area"):
+                # the area containing this element has no way of knowing that elements inside of it
+                # were removed. by saving it, the state of it will be seen as stale and updated on the next refresh
+                self.instance.area.save()
 
         self.context["status"] = "deleted"
         response = self.details_render(
