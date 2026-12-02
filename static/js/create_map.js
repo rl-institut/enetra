@@ -49,7 +49,7 @@ class MyMap {
 
   _initMap() {
     this._log('_initMap()')
-    const osmUrl = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key='+this.settings.carto_api_token;
+    const osmUrl = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=' + this.settings.carto_api_token;
     const osmAttrib = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
     // Add CartoDB light tile layer
     this.osm = L.tileLayer(osmUrl, {
@@ -207,6 +207,7 @@ class MyMap {
         this.finishDraw();
       },
     });
+    this.map.pm.setLang("de");
     // Do we want custom edit handlers?
     // changing the default css could also be an option
     // .leaflet-editing-icon {
@@ -356,7 +357,7 @@ class MyMap {
         }
       });
 
-    this._log(`toggled on hovers() took ${(performance.now() - _drawStart).toFixed(1)}ms for ${geometries.length} geometries`);
+      this._log(`toggled on hovers() took ${(performance.now() - _drawStart).toFixed(1)}ms for ${geometries.length} geometries`);
       if (this.map.pm.controlsVisible()) this.map.pm.toggleControls();
     } else {
       // # enable draw controls
