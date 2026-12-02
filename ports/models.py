@@ -72,7 +72,7 @@ class Project(models.Model):
     )
     name = models.TextField(blank=False, null=True, help_text=_("Name des Projekts."))
     description = models.TextField(
-        blank=True, null=True, help_text=_("Optionale Beschreibung des Projekts.")
+        blank=True, null=True, default="", help_text=_("Optionale Beschreibung des Projekts.")
     )
     # Set to now() on the database side
     created_at = models.DateTimeField(auto_now_add=True)
@@ -117,7 +117,7 @@ class Scenario(models.Model):
     )
     name = models.TextField(blank=False, null=True, help_text=_("Name des Szenarios."))
     description = models.TextField(
-        blank=True, null=True, help_text=_("Optionale Beschreibung des Szenarios.")
+        blank=True, null=True, default="", help_text=_("Optionale Beschreibung des Szenarios.")
     )
 
     # Set to now() on the database side
@@ -170,6 +170,20 @@ class Scenario(models.Model):
             return False
         return result.started_at < self.items_updated_at
 
+    def status(self) -> str:
+        if self.outdated():
+            return "outdated"
+        task = self.simulation_task()
+        if task is None:
+            return "pending"
+        if task.status == Task.Status.FAILED:
+            return "failed"
+        if task.status == Task.Status.FINISHED:
+            return "success"
+        if task.status == Task.Status.WAITING:
+            return "waiting"
+        return "unknown"
+
     def can_simulate(self):
         task = self.simulation_task()
         if not task:
@@ -193,7 +207,7 @@ class ItemTemplate(models.Model):
     id = models.BigAutoField(primary_key=True, auto_created=True, editable=False)
     name = models.TextField(verbose_name=_("Name"), blank=False, null=True, max_length=200)
     description = models.TextField(
-        blank=True, null=True, help_text=_("Optionale Beschreibung der Vorlage.")
+        blank=True, null=True, default="", help_text=_("Optionale Beschreibung der Vorlage.")
     )
 
     # Templates also contain an internal_id for access.
@@ -723,7 +737,7 @@ class SolarRadiation(models.Model):
         help_text=_("Name der Zeitreihe"),
     )
     description = models.TextField(
-        blank=True, null=True, help_text=_("Optionale Beschreibung der Zeitreihe.")
+        blank=True, null=True, default="", help_text=_("Optionale Beschreibung der Zeitreihe.")
     )
     timeseries = models.JSONField("Zeitreihe", help_text=_("Zeitreihendaten in W/m²"))
     timestep = models.FloatField(verbose_name="Zeitschritt in Minuten")

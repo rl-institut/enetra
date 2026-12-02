@@ -27,10 +27,16 @@ all values to make the container sortable are gathered here. Since they can diff
     class="px-6 py-4">
     {% if status == "success" %}
     <span class="select-none px-3 py-0.5 bg-green-100 text-green-800 text-xs font-semibold rounded-full">Berechnet</span>
-    {% elif status == "failure" %}
+    {% elif status == "failed" %}
     <span class="select-none px-3 py-0.5 bg-red-100 text-red-800 text-xs font-semibold rounded-full">Fehlgeschlagen</span>
-    {% else %}
+    {% elif status == "waiting" %}
+    <span class="select-none px-3 py-0.5 bg-slate-100 text-slate-800 text-xs font-semibold rounded-full">In Warteschlange</span>
+    {% elif status == "pending" %}
     <span class="select-none px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">In Bearbeitung</span>
+    {% elif status == "outdated" %}
+    <span class="select-none px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-semibold rounded-full">Veraltet</span>
+    {% else %}
+      <span class="select-none px-3 py-0.5 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">Unbekannter Status</span>
     {% endif %}
   </td>
   <td
