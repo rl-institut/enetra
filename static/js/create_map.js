@@ -159,8 +159,8 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "moveModeCustom",
       block: "custom",
-      title: "Move Polygon",
-      className: "leaflet-pm-icon-drag",
+      title: "Fläche verschieben",
+      className: "leaflet-pm-icon-drag pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.MOVE);
@@ -170,8 +170,9 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "rotatelModeCustom",
       block: "custom",
-      title: "Rotate Polygon",
-      className: "leaflet-pm-icon-rotate",
+      title: "Fläche drehen",
+      // pm-labeled: show the title as visible text next to the button (see input.css)
+      className: "leaflet-pm-icon-rotate pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.ROTATE);
@@ -180,8 +181,8 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "editModeCustom",
       block: "custom",
-      title: "Edit Polygon Verticies",
-      className: "leaflet-pm-icon-edit",
+      title: "Flächenknoten editieren",
+      className: "leaflet-pm-icon-edit pm-labeled ",
       toggle: false,
       onClick: () => {
         this.setMode(MyMap.Mode.EDIT);
@@ -190,8 +191,8 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "cancelEditModeCustom",
       block: "custom",
-      title: "Änderung rückgängig machen",
-      className: "leaflet-pm-icon-delete",
+      title: "Letzte Änderung rückgängig machen",
+      className: "leaflet-pm-icon-delete pm-labeled ",
       toggle: false,
       onClick: () => {
         this.disableDraw();
@@ -200,14 +201,16 @@ class MyMap {
     this.map.pm.Toolbar.createCustomControl({
       name: "saveCurrentChanges",
       block: "custom",
-      title: "Änderung Speichern",
-      className: "leaflet-pm-icon-polygon",
+      title: "Änderungen speichern",
+      className: "leaflet-pm-icon-polygon pm-labeled ",
       toggle: false,
       onClick: () => {
         this.finishDraw();
       },
     });
+    // make the map explicitly german for default help/tooltexts
     this.map.pm.setLang("de");
+
     // Do we want custom edit handlers?
     // changing the default css could also be an option
     // .leaflet-editing-icon {
