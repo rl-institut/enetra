@@ -1,11 +1,9 @@
 {% load display %}
 <c-vars instance ></c-vars>
-<div style="display: flex;
-align-items: center;
-gap: 8px;
-margin-bottom: 8px"
-    class="pointer-events-auto "
-
+<div
+  style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px"
+  class="pointer-events-auto"
+  onclick="event.stopPropagation()"
 >
     {{ icon }}
     <div>
