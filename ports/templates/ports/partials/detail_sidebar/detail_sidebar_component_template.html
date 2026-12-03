@@ -83,5 +83,7 @@
 </details-sidebar-content>
 </form>
 {% if request.method == "POST" %}
+  {% with selectedItem=instance.internal_id %}
   {% include "ports/partials/komponenten_tab_panel.html#user-template-list" %}
+  {% endwith %}
 {% endif %}

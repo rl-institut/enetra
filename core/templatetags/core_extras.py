@@ -45,3 +45,10 @@ def truthy_attrs(*pairs) -> dict[str, str]:
 def negate(value) -> bool:
     """`x|negate` -> `not x`. Useful in tag arguments, which don't support `not`."""
     return not value
+
+
+@register.filter
+def eq_uuid(value, arg):
+    if arg is None:
+        return False
+    return str(value) == str(arg)
