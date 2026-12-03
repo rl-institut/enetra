@@ -130,6 +130,7 @@
       >
         <form>
           <c-list.index id="vorlagen-list" :border=False customTitle hiddenInputName="vorlagen_selection"
+        @detail-sidebar-closed.document="$el.querySelectorAll('input:checked').forEach(el=>{el.checked=false; dispatchItemSelection(el.value, false)}); selected = null"
         hx-target="#detailSidebar"
         hx-indicator="#detailSidebar"
         hx-swap="innerHTML scroll:top"
