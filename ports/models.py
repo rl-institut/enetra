@@ -522,8 +522,8 @@ class DeletedItem(ScenarioItem):
 # Can an Area serve the same usage, e.g. solar, multiple times? (yes)
 class Area(ScenarioItem):
     class UsageChoices(models.TextChoices):
-        UNKOWN = "unkown", "Unbekannter Flächentyp"
-        PV = "pv", "Photovolatik"
+        UNKNOWN = "unknown", "Unbekannter Flächentyp"
+        PV = "pv", "Photovoltaik"
         PARKING = "parking", "Parkfläche"
         GREEN = "green", "Grünfläche"
         OFFICE = "office", "Büro"
@@ -534,7 +534,8 @@ class Area(ScenarioItem):
         choices=UsageChoices,
         null=True,
         blank=True,
-        default=UsageChoices.UNKOWN,
+        default=UsageChoices.UNKNOWN,
+        help_text=_("Nutzung der Fläche."),
     )
 
     def layer_name(self):
@@ -565,10 +566,6 @@ class Area(ScenarioItem):
         """Create a new instance of the object, with Model specific defaults and allowed user facing attributes"""
         if manager is None or not manager.is_authenticated:
             raise ImproperlyConfigured("create_new can only be called with an authenticated User")
-        allowed_attributes = []
-        extra_args = {}
-        for att in allowed_attributes:
-            extra_args[att] = kwargs.get(att)
         count = cls.objects.filter(scenario=scenario).count()
         new_name = f"Neue Fläche {count + 1}"
 
@@ -576,7 +573,6 @@ class Area(ScenarioItem):
             scenario=scenario,
             name=new_name,
             manager=manager,
-            **extra_args,
         )
         return instance
 

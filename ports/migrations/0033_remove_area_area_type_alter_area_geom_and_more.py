@@ -23,6 +23,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='area',
             name='usage',
-            field=models.CharField(blank=True, choices=[('unkown', 'Unbekannter Flächentyp'), ('pv', 'Photovolatik'), ('parking', 'Parkfläche'), ('green', 'Grünfläche'), ('office', 'Büro'), ('storage', 'Lager')], default='unkown', null=True),
+            field=models.CharField(blank=True, choices=[('unknown', 'Unbekannter Flächentyp'), ('pv', 'Photovoltaik'), ('parking', 'Parkfläche'), ('green', 'Grünfläche'), ('office', 'Büro'), ('storage', 'Lager')], default='unknown', null=True),
         ),
     ]

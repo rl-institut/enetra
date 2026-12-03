@@ -1,16 +1,62 @@
 {% load constants static %}
 {% static 'ports/icons/sprite.svg' as sprite_url %}
 
-<div class="flex flex-col gap-[16px]">
-  <div class="flex items-center gap-[8px] mb-[8px]">
-    <div class="w-[12px] h-[12px] bg-[#a78bfa] rounded-[2px]"></div>
+<div class="flex flex-col gap-4">
+  <div class="flex items-center gap-2">
+    <div class="w-3 h-3 bg-[#a78bfa] rounded-xs"></div>
     <p class="font-['Inter:Semi_Bold',sans-serif] font-semibold text-[#1e293b] text-[14px] uppercase tracking-wide">
       Flächen
+  </div>
+  <div>
+    <div
+      class="relative w-full max-w-sm"
+      x-data="{ search: null }" >
+      <input type='search'
+        class="w-full max-w-sm border-0 border-b border-gray-300 bg-transparent px-1 py-2 text-sm outline-none focus:border-gray-900"
+        placeholder="Fläche Suchen"
+        x-model='search'
+        x-effect="searchName( search, document.querySelector('#flaechen-tab-area-list div.slot'),'.cotton-list-item')"
+
+      />
+      <button
+        type="button"
+        x-show="search"
+        x-on:click="search = ''"
+        class="absolute text-xl right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+        aria-label="Clear search"
+      >
+        &times;
+      </button>
     </div>
-    <div>
+    <c-button type='button'
+      x-data="{enabled: false,ready:false, container: document.getElementById('flaechen-tab-area-list')}"
+     x-init="$nextTick(()=> ready=true)"
+     x-effect="if (!ready) return; enabled = Alpine.$data(container).isBulkMode"
+      @click="
+      if (!ready) return;
+      if (!Alpine.$data(container).isBulkMode){
+        return
+      }
+      var visible_items=[...container.querySelectorAll('input')].filter(e=>e.checkVisibility());
+      var elements = visible_items;
+      let ids = [...elements].map((x)=>x.value)
+
+      var event= new CustomEvent('map-bulk-toggle-highlight', {detail: {value: ids}});
+      window.dispatchEvent(event)
+      elements.forEach(element =>{
+        element.checked= !element.checked;
+      });
+      let selected = Array.from(container.querySelectorAll('input:checked')).map((i)=>i.value);
+      // let the alpine element know what items are selected
+      Alpine.$data(container).selected=selected;
+      htmx.trigger(container, 'getdetails');"
+      class="mt-2 cursor-pointer select-none"
+      x-show="enabled"
+    >Auswahl umschalten</c-button>
+
     <form>
       {% url 'ports:details' scenario_internal_id=scenario.internal_id model='area' as rud_url %}
-      <c-list.index id='flaechen-tab-area-list' count title="Meine Gebäude" @detail-sidebar-closed.document="$el.querySelectorAll('input:checked').forEach(el=>{el.checked=false; dispatchItemSelection(el.value, false)}); selected = null"  modeCallback="$dispatch('hide-detail-sidebar');"
+      <c-list.index id='flaechen-tab-area-list' count title="Meine Flächen" @detail-sidebar-closed.document="$el.querySelectorAll('input:checked').forEach(el=>{el.checked=false; dispatchItemSelection(el.value, false)}); selected = null"  modeCallback="$dispatch('hide-detail-sidebar');"
         hx-target="#detailSidebar"
         hx-indicator="#detailSidebar"
         hx-swap="innerHTML scroll:top"
@@ -49,6 +95,7 @@
             title='{{item.name}}'
             radioName='internal_id'
             hx-on::load="{{ createItemCallback }}"
+            :data-name="item.name"
         >
           <c-slot name="singleModeIcon">
             {% url item.rud_url scenario_internal_id=scenario.internal_id model=item.model_name as delete_url %}
@@ -65,6 +112,8 @@
             value='{{ item.internal_id }}'
             title='{{item.name}}'
             radioName='internal_id'
+            :data-name="item.name"
+
         >
           </c-list.item>
         {% endif %}

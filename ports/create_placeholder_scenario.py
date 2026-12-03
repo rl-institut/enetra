@@ -152,7 +152,7 @@ def _create_placeholder_scenario(
     Area.objects.create(
         scenario=s,
         name="Freifläche",
-        usage=Area.OpenUsageChoices.GREEN,
+        usage=Area.UsageChoices.GREEN,
         manager=user2,
     )
 
