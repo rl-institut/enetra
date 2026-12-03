@@ -13,6 +13,7 @@ from django.db.models import ForeignKey
 from django.db.models import Q
 from django.db.models import QuerySet
 from django.db.models import TextChoices
+from django.db.transaction import atomic
 from django.forms import CharField
 from django.forms import ValidationError
 from django.forms import modelform_factory
@@ -233,6 +234,10 @@ def ScenarioItemFormFactory(
                 scenario_id = qs.first().scenario_id
                 for grid in grids:
                     assert grid.scenario_id == scenario_id
+                    # let old grids know they changed
+                    Grid.objects.filter(areas__in=qs).update(
+                        updated_at=timezone.now(),
+                    )
                     # Delete old connection between grid and areas
                     Grid.areas.through.objects.filter(
                         area__in=qs,
@@ -240,6 +245,8 @@ def ScenarioItemFormFactory(
                         grid__carrier=grid.carrier,
                     ).delete()
                     grid.areas.add(*qs)
+                    # let new grid know it changed
+                    grid.save()
 
             qs.update(**data)
             changed_items = []
@@ -495,9 +502,13 @@ class AreaFormBase(ScopedModelForm):
         return Group.objects.get(name=self.instance.scenario.project.group_name())
 
     def save(self, commit: bool = True) -> Area:
-        instance = super().save(commit=commit)
-        if commit:
-            self.save_relations()
+        with atomic():
+            # order is important, so the bulk_updates happen before the signal
+            # save_relations() bulk updates which does not trigger a scenario update.
+            # save() does via its scenario signal
+            if commit:
+                self.save_relations()
+            instance = super().save(commit=commit)
         return instance
 
     def save_relations(self) -> None:
@@ -510,11 +521,19 @@ class AreaFormBase(ScopedModelForm):
 
         # Delete previous assignment of area -> grid
         # All connections are recreated next based on the current selection
+        # first update the old grids. this allows refetching them, removing stale area data
+        Grid.objects.filter(areas__in=[self.instance]).update(
+            updated_at=timezone.now(),
+        )
         Grid.areas.through.objects.filter(area=self.instance).delete()
         Grid.areas.through.objects.bulk_create(
             Grid.areas.through(area_id=self.instance.id, grid_id=grid.id)
             for key, grid in self.cleaned_data.items()
             if key.startswith(GRID_FIELD_PREFIX) and isinstance(grid, Grid)
+        )
+        # let the new connected grids know their content changed
+        Grid.objects.filter(areas__in=[self.instance]).update(
+            updated_at=timezone.now(),
         )
 
 
