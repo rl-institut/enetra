@@ -47,7 +47,6 @@ class ItemTemplateTestBase(TestCase):
         cls.area = Area.objects.create(
             scenario=cls.scenario,
             name="Area 1",
-            area_type=Area.AreaTypeChoices.BUILDING,
             usage=Area.BuildingUsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
         )

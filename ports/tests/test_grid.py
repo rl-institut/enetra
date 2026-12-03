@@ -36,14 +36,12 @@ class GridTestBase(TestCase):
         cls.area = Area.objects.create(
             scenario=cls.scenario,
             name="Area 1",
-            area_type=Area.AreaTypeChoices.BUILDING,
             usage=Area.BuildingUsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
         )
         cls.area2 = Area.objects.create(
             scenario=cls.scenario,
             name="Area 2",
-            area_type=Area.AreaTypeChoices.BUILDING,
             usage=Area.BuildingUsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((2 2, 3 2, 3 3, 2 3, 2 2))"),
         )
@@ -422,7 +420,6 @@ class GridAreaAuthorizationTest(TestCase):
         cls.area = Area.objects.create(
             scenario=cls.scenario,
             name="Owner Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             usage=Area.BuildingUsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
             manager=cls.owner,

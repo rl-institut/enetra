@@ -123,7 +123,6 @@ class AccountDeletionTests(TestCase):
         self.own_area = Area.objects.create(
             scenario=self.own_scenario,
             name="Own Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=self.user,
         )
 
@@ -136,7 +135,6 @@ class AccountDeletionTests(TestCase):
         self.other_area_touched_by_user = Area.objects.create(
             scenario=self.other_scenario,
             name="Other Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=self.other_user,
             updated_user=self.user,
         )

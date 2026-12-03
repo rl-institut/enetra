@@ -115,14 +115,12 @@ class InviteTests(TestCase):
         own_area = Area.objects.create(
             scenario=scenario,
             name="Invitee Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=invitee,
         )
         # Content managed by someone else must survive the removal.
         managers_area = Area.objects.create(
             scenario=scenario,
             name="Manager Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=self.manager,
         )
 

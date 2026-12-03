@@ -521,33 +521,24 @@ class DeletedItem(ScenarioItem):
 # Can an Area serve multiple purposes? (yes)
 # Can an Area serve the same usage, e.g. solar, multiple times? (yes)
 class Area(ScenarioItem):
-    class AreaTypeChoices(models.TextChoices):
-        BUILDING = "building", "Gebäudefläche"
-        OPEN = "open", "Freifläche"
-
-    class OpenUsageChoices(models.TextChoices):
-        PV = "pv", "Photovoltaik"
+    class UsageChoices(models.TextChoices):
+        UNKOWN = "unkown", "Unbekannter Flächentyp"
+        PV = "pv", "Photovolatik"
         PARKING = "parking", "Parkfläche"
         GREEN = "green", "Grünfläche"
-
-    class BuildingUsageChoices(models.TextChoices):
         OFFICE = "office", "Büro"
         STORAGE = "storage", "Lager"
 
-    geom = models.PolygonField(
-        null=True, blank=False, help_text=_("Geometrie der Fläche."), srid=4326
-    )
-    area_type = models.CharField(choices=AreaTypeChoices, null=True, help_text=_("Art der Fläche."))
+    geom = models.PolygonField(null=True, blank=False)
     usage = models.CharField(
-        choices=OpenUsageChoices.choices + BuildingUsageChoices.choices,
+        choices=UsageChoices,
         null=True,
         blank=True,
-        default=None,
-        help_text=_("Nutzung der Fläche."),
+        default=UsageChoices.UNKOWN,
     )
 
     def layer_name(self):
-        return f"{self.area_type}-{self._meta.model_name}"
+        return f"{self._meta.model_name}"
 
     class Meta:
         # When overriding Meta with anything except Abstract True,
@@ -567,21 +558,18 @@ class Area(ScenarioItem):
 
     def list_icon(self) -> str:
         """The cotton template used as icon for this model inside lists"""
-        if self.area_type == Area.AreaTypeChoices.BUILDING:
-            return "icon.building-list"
-        else:
-            return "icon.area-list"
+        return "icon.building-list"
 
     @classmethod
     def create_new(cls, scenario: Scenario, manager: User, **kwargs):
         """Create a new instance of the object, with Model specific defaults and allowed user facing attributes"""
         if manager is None or not manager.is_authenticated:
             raise ImproperlyConfigured("create_new can only be called with an authenticated User")
-        allowed_attributes = ["area_type"]
+        allowed_attributes = []
         extra_args = {}
         for att in allowed_attributes:
             extra_args[att] = kwargs.get(att)
-        count = cls.objects.filter(scenario=scenario, area_type=extra_args["area_type"]).count()
+        count = cls.objects.filter(scenario=scenario).count()
         new_name = f"Neue Fläche {count + 1}"
 
         instance = cls(
