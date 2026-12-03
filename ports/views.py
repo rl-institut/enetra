@@ -1033,7 +1033,7 @@ class ObjectTemplatesView(View):
                     manager=request.user, internal_id=self.internal_id
                 )
             except ObjectDoesNotExist as err:
-                raise Http404("This item does not for the user") from err
+                raise Http404("This item does not exist for the user") from err
 
         self.Form = TemplateFormFactory(self.Model)
         self.template = "ports/partials/detail_sidebar/detail_sidebar_component_template.html"
@@ -1175,6 +1175,7 @@ def user_template_list(request):
     context = {}
     context["item_templates"] = get_user_templates(request.user)
     context["swapOob"] = True
+    context["selectedItem"] = None
     response = render(
         request, "ports/partials/komponenten_tab_panel.html#user-template-list", context
     )
