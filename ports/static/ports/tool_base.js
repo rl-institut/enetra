@@ -198,23 +198,48 @@ function addAutoCalcSolarPower(el_spec_power, el_power_installed, el_surface_are
 
     el_power_installed.addEventListener("change", (event) => {
         if (el_spec_power.value) {
-            setCalculated(el_surface_area_installed, event.target.value / (el_spec_power.value/1000), event.target);
+            setCalculated(el_surface_area_installed, event.target.value / (el_spec_power.value / 1000), event.target);
         }
     })
     el_surface_area_installed.addEventListener("change", (event) => {
         if (el_spec_power.value) {
-            setCalculated(el_power_installed, event.target.value * (el_spec_power.value/1000), event.target);
+            setCalculated(el_power_installed, event.target.value * (el_spec_power.value / 1000), event.target);
         }
     })
     el_spec_power.addEventListener("change", (event) => {
         const spec_power_value = event.target.value;
         if (spec_power_value && el_surface_area_installed.value) {
-            setCalculated(el_power_installed, (spec_power_value/1000) * el_surface_area_installed.value, event.target);
+            setCalculated(el_power_installed, (spec_power_value / 1000) * el_surface_area_installed.value, event.target);
         } else if (spec_power_value && el_power_installed.value) {
-            setCalculated(el_surface_area_installed, el_power_installed.value / (spec_power_value/1000), event.target);
+            setCalculated(el_surface_area_installed, el_power_installed.value / (spec_power_value / 1000), event.target);
         }
     })
 
+}
+
+function toggle_visible_cotton_list(container) {
+    // gets the list.index container and toggles the visible inputs
+    // this can be used for component toggles too, if some adjustments to map highlighting are made
+    // (components do not have map highlighting yet)
+    //
+    // make sure the list is in bulkMode before
+    if (!Alpine.$data(container).isBulkMode) {
+        return
+    }
+
+    var visible_items = [...container.querySelectorAll('input')].filter(e => e.checkVisibility());
+    var elements = visible_items;
+    let ids = [...elements].map((x) => x.value)
+
+    var event = new CustomEvent('map-bulk-toggle-highlight', { detail: { value: ids } });
+    window.dispatchEvent(event)
+    elements.forEach(element => {
+        element.checked = !element.checked;
+    });
+    let selected = Array.from(container.querySelectorAll('input:checked')).map((i) => i.value);
+    // let the alpine element know what items are selected
+    Alpine.$data(container).selected = selected;
+    htmx.trigger(container, 'getdetails');
 }
 
 function selectInstanceOrFetch(internal_id, url, target) {

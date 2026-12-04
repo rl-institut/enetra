@@ -37,19 +37,9 @@
       if (!Alpine.$data(container).isBulkMode){
         return
       }
-      var visible_items=[...container.querySelectorAll('input')].filter(e=>e.checkVisibility());
-      var elements = visible_items;
-      let ids = [...elements].map((x)=>x.value)
+      toggle_visible_cotton_list(container);
+      "
 
-      var event= new CustomEvent('map-bulk-toggle-highlight', {detail: {value: ids}});
-      window.dispatchEvent(event)
-      elements.forEach(element =>{
-        element.checked= !element.checked;
-      });
-      let selected = Array.from(container.querySelectorAll('input:checked')).map((i)=>i.value);
-      // let the alpine element know what items are selected
-      Alpine.$data(container).selected=selected;
-      htmx.trigger(container, 'getdetails');"
       class="mt-2 cursor-pointer select-none"
       x-show="enabled"
     >Auswahl umschalten</c-button>
