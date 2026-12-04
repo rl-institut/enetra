@@ -529,11 +529,11 @@ class Area(ScenarioItem):
         OFFICE = "office", "Büro"
         STORAGE = "storage", "Lager"
 
-    geom = models.PolygonField(null=True, blank=False)
+    geom = models.PolygonField(
+        null=True, blank=False, help_text=_("Geometrie der Fläche."), srid=4326
+    )
     usage = models.CharField(
         choices=UsageChoices,
-        null=True,
-        blank=True,
         default=UsageChoices.UNKNOWN,
         help_text=_("Nutzung der Fläche."),
     )

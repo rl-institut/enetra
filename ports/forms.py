@@ -444,8 +444,8 @@ class AreaFormBase(ScopedModelForm):
                     "Keine Anpassung vornehmen": "",
                 },
             )
-        else:
-            self.fields["usage"].required = True
+            # "" choice is only allowed if not required
+            self.fields["usage"].required = False
 
         self.fields["usage"].choices = usage_choices
 
