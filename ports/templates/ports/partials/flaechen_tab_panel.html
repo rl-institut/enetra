@@ -28,23 +28,7 @@
         &times;
       </button>
     </div>
-    <c-button type='button'
-      x-data="{enabled: false,ready:false, container: document.getElementById('flaechen-tab-area-list')}"
-     x-init="$nextTick(()=> ready=true)"
-     x-effect="if (!ready) return; enabled = Alpine.$data(container).isBulkMode"
-      @click="
-      if (!ready) return;
-      if (!Alpine.$data(container).isBulkMode){
-        return
-      }
-      toggle_visible_cotton_list(container);
-      "
-
-      class="mt-2 cursor-pointer select-none"
-      x-show="enabled"
-    >Auswahl umschalten</c-button>
-
-    <form>
+    <form class="mt-4">
       {% url 'ports:details' scenario_internal_id=scenario.internal_id model='area' as rud_url %}
       <c-list.index id='flaechen-tab-area-list' count title="Meine Flächen" @detail-sidebar-closed.document="$el.querySelectorAll('input:checked').forEach(el=>{el.checked=false; dispatchItemSelection(el.value, false)}); selected = null"  modeCallback="$dispatch('hide-detail-sidebar');"
         hx-target="#detailSidebar"
@@ -55,6 +39,18 @@
         hx-on::trigger="dispatchEvent(new CustomEvent('show-detail-sidebar'));"
         hx-get="{{rud_url}}"
     >
+        <c-slot name="button">
+          <div class="flex items-center gap-2">
+            <button type="button"
+              x-show="isBulkMode"
+              x-cloak
+              @click="toggle_visible_cotton_list($el.closest('.cotton-list'))"
+              title="Alle sichtbaren Flächen aus- bzw. abwählen"
+              class="leading-[normal] flex items-center justify-center py-1 px-3 rounded-[100px] shrink-0 cursor-pointer select-none ring ring-[#cbd5e1] ring-1 ring-inset hover:bg-[#e2e8f0] transition-colors font-['Inter:Medium',sans-serif] font-medium text-[#1e293b] text-[12px]"
+            >Auswahl umschalten</button>
+            <c-list.button ></c-list.button>
+          </div>
+        </c-slot>
 
         {% comment %}
         hx-get the proper template in regards to bulkMode.
