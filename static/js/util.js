@@ -30,8 +30,9 @@ function findSiblingNodes(nodes, parent) {
   return siblings;
 }
 
-function searchName(search, parent) {
-  var nodes = (getNodes(parent, '[data-name]'));
+function searchName(search, parent, nodeselector) {
+  if (search==null) return;
+  var nodes = (getNodes(parent, nodeselector));
   const filterFunc = (n) => {
     return n.dataset['name'].toLowerCase().includes(search.toLowerCase());
   };

@@ -41,8 +41,7 @@ class GetSharedGridsTest(TestCase):
         return Area.objects.create(
             scenario=cls.scenario,
             name=name,
-            area_type=Area.AreaTypeChoices.BUILDING,
-            usage=Area.BuildingUsageChoices.OFFICE,
+            usage=Area.UsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;" + polygon),
         )
 

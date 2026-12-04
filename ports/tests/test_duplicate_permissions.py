@@ -47,13 +47,11 @@ class DuplicatePermissionsTest(TestCase):
         cls.public_area = Area.objects.create(
             scenario=cls.scenario,
             name="Public Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=cls.manager,
         )
         cls.private_area = Area.objects.create(
             scenario=cls.scenario,
             name="Private Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=cls.manager,
         )
         assign_perm("details", cls.group, cls.public_area)
@@ -191,14 +189,12 @@ class CreateProjectFromTemplatePermissionsTest(TestCase):
         cls.private_area = Area.objects.create(
             scenario=cls.scenario,
             name="Private Area of A",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=cls.user_a,
         )
         # generic template area managed by the "data" user
         cls.data_area = Area.objects.create(
             scenario=cls.scenario,
             name="Generic Data Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
             manager=cls.data_user,
         )
 
