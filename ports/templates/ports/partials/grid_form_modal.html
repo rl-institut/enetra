@@ -37,6 +37,7 @@ this partial only renders the field loop + buttons, so both flows stay in sync.
       class="bg-[#0e7490] [&>div]:flex [&>div]:items-center p-3 [&>div]:gap-3 justify-center px-4 py-3 rounded-full w-full border-0 cursor-pointer hover:bg-[#0c647a] transition-colors text-white font-bold text-base disabled:bg-gray-500 disabled:cursor-default"
       x-cloak
       x-data="{show:true}" @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
+
     >
         <p x-show="show">
           {% if request.method == "GET"  %}

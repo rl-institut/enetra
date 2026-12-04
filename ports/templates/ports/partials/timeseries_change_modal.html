@@ -26,17 +26,13 @@
       hx-disabled-elt="this"
       class="bg-[#0e7490] flex items-center justify-center gap-2 p-3 rounded-full w-full border-0 cursor-pointer hover:bg-[#0c647a] transition-colors text-white font-bold text-sm"
       x-cloak
-      x-data="{show:true}" @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
+      x-data="{show:true,
+      status :{% if request.method == "GET" %}'default'{% elif request.method == "POST" and form.errors %}'error'{% else %}'success'{% endif %}}"
+      @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
     >
-      <p x-show="show">
-        {% if request.method == "GET" %}
-        Speichern
-        {% elif request.method == "POST" and form.errors %}
-        Fehlgeschlagen
-        {% else %}
-        Gespeichert
-        {% endif %}
-      </p>
+      <span x-show="show" x-text="{ success: '✓ Gespeichert', error: 'Fehlgeschlagen' }[status] ?? 'Speichern'"
+      >
+      </span>
       <p x-show="!show">
         Speichern
       </p>

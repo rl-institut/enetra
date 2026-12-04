@@ -1,14 +1,25 @@
-<c-vars class default="Speichern", success="Gespeichert", error="Fehlgeschlagen" ></c-vars>
+<c-vars class default="Speichern" success="Gespeichert" error="Fehlgeschlagen" ></c-vars>
         <button
         {{attrs}}
          type='button'
           x-data="{
             'status':'default',
           }"
+
+        {% comment %}
+        Status classes are !important and repeated for hover/disabled, so outside classes
+        like hover:bg-*, hover:text-*, hover:opacity-* or disabled:opacity-50 cannot override them.
+        {% endcomment %}
+        x-bind:class="{
+          'scale-105! opacity-100! hover:opacity-100! disabled:opacity-100!': status != 'default',
+          'bg-red-100! text-red-800! hover:bg-red-100! hover:text-red-800!': status == 'error',
+          'bg-green-100! text-green-800! hover:bg-green-100! hover:text-green-800!': status == 'success',
+        }"
+
           hx-swap="none"
           hx-indicator="find span"
           hx-disabled-elt="this"
-          class="{{class}}"
+          class="{{class}} transition-all"
           @htmx:after-request="
                 const xhr = $event.detail.xhr;
                 const contentType = xhr.getResponseHeader('Content-Type') || '';

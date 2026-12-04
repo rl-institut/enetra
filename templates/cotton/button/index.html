@@ -1,4 +1,4 @@
-<c-vars variant="default" size="default" hx="true"></c-vars>
+<c-vars variant="default" size="default" hx="true" status="default" ></c-vars>
 {% comment %}
 hx-on='htmx:beforeRequest console.log("postrequest")
 htmx:afterRequest console.log("fter")
@@ -42,9 +42,21 @@ click:console.log("click")'
     {% elif size == 'lg' %}h-10 rounded-md px-8
     {% elif size == 'icon' %}size-9
     {% endif %}
-
     "
+
     {{ attrs }}
+
+    x-bind:class="(typeof(show)!='undefined' && show) ?
+    {% if request.method == "GET" %}
+    ''
+    {% elif form.errors %}
+    'bg-red-100! text-red-800! hover:bg-red-100! hover:text-red-800!'
+    {% else %}
+    'bg-green-100! text-green-800! hover:bg-green-100! hover:text-green-800!'
+    {% endif %} : '' "
+
+
+
 >
     {{ slot }}
     {% if hx == 'true' %}

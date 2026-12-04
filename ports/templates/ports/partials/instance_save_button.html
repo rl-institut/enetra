@@ -4,22 +4,23 @@
   hx-select="{{hx_target}}"
   hx-target="{{hx_target}}"
   hx-swap="outerHTML"
-  class="w-full rounded-full border-[0] bg-[#0e7490] py-1.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c647a] cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-500"
+  class="w-full rounded-full border-[0] bg-[#0e7490] py-1.5 text-[14px] font-semibold text-white transition-all hover:bg-[#0c647a] cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-500"
   hx-disabled-elt="this"
   hx-validate="true"
   hx-indicator="find span"
-
-  {% if success %}
-    x-data='{result: "✓ Gespeichert"}' x-init="setTimeout(()=>result='Speichern', 2000)"
-    {% elif errors %}
-    x-data='{result: "Fehlgeschlagen"}' x-init="setTimeout(()=>result='Speichern', 2000)"
-    {% else %}
-    x-data='{result: "Speichern"}'
-    {% endif %}
-  @htmx:before-request="result='Speichern'"
+  x-data="{ status: '{% if success %}success{% elif errors %}error{% else %}default{% endif %}' }"
+  x-init="if (status != 'default') setTimeout(() => status = 'default', 2000)"
+  @htmx:before-request="status = 'default'"
+  x-bind:class="{
+    'scale-105! opacity-100! hover:opacity-100! disabled:opacity-100!': status != 'default',
+    'bg-red-100! text-red-800! hover:bg-red-100! hover:text-red-800!': status == 'error',
+    'bg-green-100! text-green-800! hover:bg-green-100! hover:text-green-800!': status == 'success',
+  }"
 >
   <span class='htmx-indicator loader align-middle'></span>
-    <span class='my-hide animate-in fade-in duration-1000 my-hide align-middle min-w-fit' x-text="result" ></span>
+  <span class='my-hide animate-in fade-in duration-1000 align-middle min-w-fit'
+    x-text="{ success: '✓ Gespeichert', error: 'Fehlgeschlagen' }[status] ?? 'Speichern'"
+  >Speichern</span>
 </button>
 
 {% comment %}

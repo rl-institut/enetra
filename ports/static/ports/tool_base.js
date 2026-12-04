@@ -26,11 +26,47 @@ function rerouteServerEventsToElement(url) {
 
 // Stop insertion of elements which should be unique
 document.addEventListener("htmx:oobBeforeSwap", (event) => {
+    // when inserting oob via beforeend or similar methods, the fragment is a dom element
+    // when inserting via outerHTML its a fragment, which does not carry a dataset.
+    // in this case the firstchild carries it
+    const frag = event.detail.fragment;
+    const el = frag instanceof DocumentFragment ? frag.firstElementChild : frag;
     // Check if the event has a uniqueid identifier
-    const uniqueid = event.detail.fragment?.dataset?.uniqueid;
+    const uniqueid = el.dataset?.uniqueid;
     if (!uniqueid) return;
     // If the unique id already exists in the dom prevent the swap, else return early
     if (document.getElementById(uniqueid)) {
+        event.detail.shouldSwap = false;
+        console.log("non unique swap prevented")
+    }
+})
+
+// Stop insertion of elements with the same updatedat dataset value
+document.addEventListener("htmx:oobBeforeSwap", (event) => {
+    // when inserting oob via beforeend or similar methods, the fragment is a dom element
+    // when inserting via outerHTML its a fragment, which does not carry a dataset.
+    // in this case the firstchild carries it
+    const frag = event.detail.fragment;
+    const el = frag instanceof DocumentFragment ? frag.firstElementChild : frag;
+    // Check if the event has a uniqueid identifier
+    const updatedat = el.dataset?.updatedat;
+    if (!updatedat) return;
+    const id = el.id;
+    const oldEl = document.getElementById(id)
+    if (!oldEl) return;
+    const oldTs = Number(oldEl.dataset.updatedat);
+    const newTs = Number(updatedat);
+    const isPush = "push" in el.dataset;
+    let shouldSwap
+    if (isPush) {
+        // push: needs strictly newer data;
+        shouldSwap = newTs > oldTs
+    } else {
+        // own response: anything not older
+        shouldSwap = newTs >= oldTs
+    }
+    if (!shouldSwap) {
+        console.log("Stale swap prevented");
         event.detail.shouldSwap = false;
     }
 })
