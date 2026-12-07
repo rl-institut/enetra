@@ -12,7 +12,6 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import ForeignKey
 from django.db.models import Q
 from django.db.models import QuerySet
-from django.db.models import TextChoices
 from django.db.transaction import atomic
 from django.forms import CharField
 from django.forms import ValidationError
@@ -33,7 +32,6 @@ from .models import EnergyCost
 from .models import Grid
 from .models import ItemTemplate
 from .models import Load
-from .models import MissingFormValueException
 from .models import Project
 from .models import Scenario
 from .models import ScenarioItem
@@ -108,13 +106,12 @@ def ScenarioItemFormFactory(
     user: User,
     multi: bool = False,
     instance: ScenarioItem | None = None,
-    area_type: str | None = None,
     **kwargs,
 ):
     exclude = ["manager", "scenario", "updated_user", "description"]
     fk_fields = [f.name for f in ItemModel._meta.get_fields() if isinstance(f, ForeignKey)]
     if ItemModel == Area:
-        exclude = exclude + ["area_type", "geom"]
+        exclude = exclude + ["geom"]
         field_classes = {"geom": GeoJSONPolygonField}
         for fk_f in filter(lambda x: x not in exclude, fk_fields):
             field_classes[fk_f] = InternalIDModelChoiceField
@@ -130,7 +127,6 @@ def ScenarioItemFormFactory(
                 # "description": forms.Textarea(attrs={"rows": 2, "cols": 15}),
             },
         )
-        BaseForm.area_type = area_type or getattr(instance, "area_type", None)
 
     elif ItemModel == Load or issubclass(ItemModel, ElectricComponent):
         if ItemModel == Load:
@@ -430,8 +426,6 @@ def get_shared_grids(areas: QuerySet[Area]) -> dict[str, Grid]:
 
 class AreaFormBase(ScopedModelForm):
     multi = False
-    # fallback when the instance has no area_type, e.g. bulk forms (see ScenarioItemFormFactory)
-    area_type: str | None = None
     is_public = forms.BooleanField(
         required=False,
         widget=forms.CheckboxInput(),
@@ -445,28 +439,14 @@ class AreaFormBase(ScopedModelForm):
             if field := self.fields.get(GRID_FIELD_PREFIX + carrier):
                 field.empty_label = self.grid_empty_label
 
-        area_type = self.instance.area_type or self.area_type
-        if not area_type:
-            raise MissingFormValueException(
-                "The area form needs an area_type to show the correct usage choices. "
-                "It can be provided by the instance or by ScenarioItemFormFactory"
-            )
-        if area_type == Area.AreaTypeChoices.BUILDING:
-            usage_choices = Area.BuildingUsageChoices
-        else:
-            usage_choices = Area.OpenUsageChoices
+        usage_choices = Area.UsageChoices.choices
         if self.multi:
-            # dict choices.choices = key: choice_value, value: choice_label->can't cast to dict directly
-            # textchoices expects choice_label:choice_value
-            usage_choices = TextChoices(
-                "MultiUsageChoices",
-                {
-                    **{x[1]: x[0] for x in usage_choices.choices},
-                    "Keine Anpassung vornehmen": "",
-                },
-            )
-        else:
-            self.fields["usage"].required = True
+            usage_choices.append(("", "Keine Anpassung vornehmen"))
+            # "" choice is only allowed if not required
+            self.fields["usage"].required = False
+            # for mixed values set initial value to "Keine Anpassung.."
+            # without it default of Unknown would be shown.
+            self.fields["usage"].initial = ""
 
         self.fields["usage"].choices = usage_choices
 

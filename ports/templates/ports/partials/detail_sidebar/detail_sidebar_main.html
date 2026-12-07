@@ -45,11 +45,7 @@
         <div class="flex shrink-0 text-[#a78bfa] ">
           <c-icon.building />
         </div>
-          {% if instance.area_type == Model.AreaTypeChoices.BUILDING %}
-            <h2 class="font-semibold text-5 text-[#1e293b]">Gebäudefläche</h2>
-          {% else %}
-            <h2 class="font-semibold text-5 text-[#1e293b]">Freifläche</h2>
-          {% endif %}
+            <h2 class="font-semibold text-5 text-[#1e293b]">Fläche</h2>
 
       </div>
 
@@ -82,7 +78,7 @@
     {% if not instance.geom %}
       <div class="mt-3 flex-col gap-2 p-3 bg-[#f1f5f9] rounded-md">
         <p class="text-sm text-[#64748b] flex-1">
-          Es wurde noch keine {{ instance.get_area_type_display }} auf der Karte gezeichnet.
+          Es wurde noch keine Fläche auf der Karte gezeichnet.
         </p>
         <button type="button"
                 class="flex items-center gap-1.5 px-3 py-2 bg-white border border-[#cbd5e1] rounded-[6px] text-sm font-medium text-[#0e7490] hover:bg-[#f8fafc] transition-colors whitespace-nowrap
@@ -93,7 +89,7 @@
               $dispatch('create-polygon', {key:'{{instance.internal_id}}'})"
       >
           <c-icon.location-marker class="w-4 h-4" />
-          {{ instance.get_area_type_display }} zeichnen
+          Fläche zeichnen
         </button>
       </div>
     {% else %}
@@ -113,18 +109,17 @@
             x-effect="isEditing=$store.map.editingElements.has('{{instance.internal_id}}')"
             >
           <c-icon.location-marker class="w-[16px] h-4" />
-            {{ instance.get_area_type_display }} bearbeiten <span x-text="isEditing ? 'beenden' : ''"></span>
+            Fläche bearbeiten <span x-text="isEditing ? 'beenden' : ''"></span>
         </button>
     {% endif %}
-    <!-- {/* Building/Area Type Dropdown */} -->
     <div class="flex flex-col gap-2">
             <div>
-      <label class="font-semibold text-[16px] text-[#1e293b]">{{ instance.get_area_type_display }} Options</label>
+      <label class="font-semibold text-[16px] text-[#1e293b]">Flächen-Optionen</label>
               <c-field-required :field=form.name />
             </div>
       <c-select.index classButton="border-[#cbd5e1]!" :inputName=form.usage.name :selectedValue="form.usage.value" :field="form.usage"  >
         {% for value, label in form.usage.field.choices %}
-          <c-select.button selectValue={{value|default:""}}>
+          <c-select.button selectValue="{{value|default:''}}">
             {{ label }}
           </c-select.button>
         {% endfor %}

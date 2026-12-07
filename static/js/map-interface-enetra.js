@@ -28,7 +28,7 @@ function getLabelMinZoom() {
 }
 
 function getLayerNames() {
-  return ['map-layer-editable', 'map-layer-selected', 'map-layer-open-area', 'map-layer-building-area']
+  return ['map-layer-editable', 'map-layer-selected', 'map-layer-area']
 }
 function getEditLayerName() {
   return 'map-layer-editable'

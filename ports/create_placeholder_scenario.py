@@ -117,7 +117,6 @@ def _create_placeholder_scenario(
                 [13.333282, 52.53887],
             )
         ),
-        area_type=Area.AreaTypeChoices.BUILDING,
         manager=user1,
     )
 
@@ -143,27 +142,23 @@ def _create_placeholder_scenario(
                 [13.332338, 52.53825],
             )
         ),
-        area_type=Area.AreaTypeChoices.BUILDING,
         manager=user1,
     )
     area3 = Area.objects.create(
         scenario=s,
         name="Lagerhalle",
-        area_type=Area.AreaTypeChoices.BUILDING,
         manager=user2,
     )
     Area.objects.create(
         scenario=s,
         name="Freifläche",
-        area_type=Area.AreaTypeChoices.OPEN,
-        usage=Area.OpenUsageChoices.GREEN,
+        usage=Area.UsageChoices.GREEN,
         manager=user2,
     )
 
     Area.objects.create(
         scenario=s,
         name="Parkplatz",
-        area_type=Area.AreaTypeChoices.OPEN,
         manager=user1,
     )
 

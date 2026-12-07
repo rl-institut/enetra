@@ -21,10 +21,9 @@
   <div class="flex flex-col gap-4 rounded-lg bg-slate-50 p-4 text-sm">
     <div class="flex flex-col gap-1">
       <p class="font-semibold text-slate-800">Flächen</p>
-      {% if building_areas or open_areas %}
+      {% if areas %}
         <ul class="list-disc ps-5 text-slate-500 leading-6">
-          {% with count=building_areas|length name="Gebäudeflächen" %}{% partial summary-item %}{% endwith %}
-          {% with count=open_areas|length name="Freiflächen" %}{% partial summary-item %}{% endwith %}
+          {% with count=areas|length name="Flächen" %}{% partial summary-item %}{% endwith %}
         </ul>
       {% else %}
         <p class="text-slate-500">Keine Flächen vorhanden</p>
