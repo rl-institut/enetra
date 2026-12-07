@@ -537,23 +537,13 @@ def get_home_context(user: User, scenario: Scenario):
     # important:  prefetch all related models to avoid n+1 queries
     # all_areas = list(prefetch_all_related(base_qs))
     # areas dont need prefetching anymore since only geometries need the components
-    all_areas = list(base_qs)
+    areas = list(base_qs)
 
-    building_areas = list()
-    open_areas = list()
-    for area in all_areas:
-        if area.area_type == Area.AreaTypeChoices.BUILDING:
-            building_areas.append(area)
-        if area.area_type == Area.AreaTypeChoices.OPEN:
-            open_areas.append(area)
+    for area in areas:
+        if area.id in allowed_details_ids_union:
+            area.has_authorization = True
 
-    for areas in [building_areas, open_areas]:
-        for area in areas:
-            if area.id in allowed_details_ids_union:
-                area.has_authorization = True
-
-    data["building_areas"] = building_areas
-    data["open_areas"] = open_areas
+    data["areas"] = areas
 
     # Get all template Classes automatically. They are subclasses from ItemTemplate but not from ScenarioItem
     # Also Skip abstract classes
@@ -859,7 +849,6 @@ def scenario_results(request, scenario_internal_id: UUID):
     areas = [
         {
             "name": area.name,
-            "category": area.area_type,
             "geom": json.loads(area.geom.json),
             "components": {
                 str(model_qs.model._meta.verbose_name): [
@@ -1294,16 +1283,12 @@ class DetailsView(View):
             self.instance = self.Model.objects.filter(
                 scenario=self.scenario, internal_id=self.internal_id
             ).first()
-        # bulk forms have no instance, so the area type is taken from the first selected item
-        # when creating multiple instances multi is true but instances is empty
-        first_instance = self.instances[0] if (self.multi and not self.created) else self.instance
         self.Form = ScenarioItemFormFactory(
             self.Model,
             self.scenario,
             request.user,
             multi=self.multi,
             instance=self.instance,
-            area_type=getattr(first_instance, "area_type", None),
         )
         self.template = self.get_template()
 

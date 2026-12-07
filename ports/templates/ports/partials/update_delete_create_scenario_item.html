@@ -75,7 +75,7 @@ NOTE: list items need their rud_url, so they can trigger things like hx-delete
 
     <div
       {% if instance.model_name == "area" %}
-        hx-swap-oob='beforeend:#flaechen-tab-{{instance.area_type}}-area-list .slot'
+        hx-swap-oob='beforeend:#flaechen-tab-area-list .slot'
       {% elif instance.model_name == "grid" %}
         hx-swap-oob='beforeend:#grid-list'
       {% else %}

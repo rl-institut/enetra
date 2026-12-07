@@ -36,15 +36,13 @@ class GridTestBase(TestCase):
         cls.area = Area.objects.create(
             scenario=cls.scenario,
             name="Area 1",
-            area_type=Area.AreaTypeChoices.BUILDING,
-            usage=Area.BuildingUsageChoices.OFFICE,
+            usage=Area.UsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
         )
         cls.area2 = Area.objects.create(
             scenario=cls.scenario,
             name="Area 2",
-            area_type=Area.AreaTypeChoices.BUILDING,
-            usage=Area.BuildingUsageChoices.OFFICE,
+            usage=Area.UsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((2 2, 3 2, 3 3, 2 3, 2 2))"),
         )
 
@@ -158,7 +156,7 @@ class GridPostFromAreaTest(GridTestBase):
         data = {
             "internal_id": str(self.area.internal_id),
             "name": self.area.name,
-            "usage": Area.BuildingUsageChoices.OFFICE,
+            "usage": Area.UsageChoices.OFFICE,
             "grid_electricity": str(self.grid.internal_id),
         }
         response = self.client.post(url, data)
@@ -179,7 +177,7 @@ class GridPostFromAreaTest(GridTestBase):
         data = {
             "internal_id": str(self.area.internal_id),
             "name": self.area.name,
-            "usage": Area.BuildingUsageChoices.OFFICE,
+            "usage": Area.UsageChoices.OFFICE,
             "grid_electricity": str(self.other_grid.internal_id),
         }
         response = self.client.post(url, data)
@@ -202,7 +200,7 @@ class GridPostFromAreaTest(GridTestBase):
         data = {
             "internal_id": str(self.area.internal_id),
             "name": self.area.name,
-            "usage": Area.BuildingUsageChoices.OFFICE,
+            "usage": Area.UsageChoices.OFFICE,
             "grid_electricity": "",
         }
         response = self.client.post(url, data)
@@ -422,8 +420,7 @@ class GridAreaAuthorizationTest(TestCase):
         cls.area = Area.objects.create(
             scenario=cls.scenario,
             name="Owner Area",
-            area_type=Area.AreaTypeChoices.BUILDING,
-            usage=Area.BuildingUsageChoices.OFFICE,
+            usage=Area.UsageChoices.OFFICE,
             geom=GEOSGeometry("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
             manager=cls.owner,
         )
