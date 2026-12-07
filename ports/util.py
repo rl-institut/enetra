@@ -151,6 +151,7 @@ def process_geojson_dict_to_scenarios(regions: dict, buildings: dict, user: User
                 name=f"Automatische Gebäudefläche {counts[port_name]}",
                 area_type=Area.AreaTypeChoices.BUILDING,
                 manager=user,
+                updated_user=user,
                 scenario=found_scenario,
                 geom=geom,
             )

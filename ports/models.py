@@ -830,6 +830,7 @@ class Load(ScenarioItem):
                     scenario=scenario,
                     name=new_name,
                     manager=manager,
+                    updated_user=manager,
                     **extra_args,
                 )
             )
@@ -1044,6 +1045,7 @@ class ElectricComponent(ScenarioItem, ElectricComponentTemplate):
                     scenario=scenario,
                     name=new_name,
                     manager=manager,
+                    updated_user=manager,
                     **extra_args,
                 )
             )

@@ -1031,7 +1031,7 @@ class ObjectTemplatesView(View):
             except ObjectDoesNotExist as err:
                 raise Http404("This item does not exist for the user") from err
 
-        self.Form = TemplateFormFactory(self.Model)
+        self.Form = TemplateFormFactory(self.Model).bind_form(request.user, None)
         self.template = "ports/partials/detail_sidebar/detail_sidebar_component_template.html"
 
     @method_decorator(login_required)
@@ -1077,7 +1077,7 @@ class ObjectTemplatesView(View):
             self.instance = self.Model.objects.create(
                 manager=request.user, name=f"{self.Model.verbose_name()} {count}"
             )
-            self.Form = TemplateFormFactory(self.Model)
+            self.Form = TemplateFormFactory(self.Model).bind_form(request.user, None)
             self.context["instance"] = self.instance
             self.context["internal_id"] = str(self.instance.internal_id)
             self.context["form"] = self.Form(
@@ -2192,6 +2192,7 @@ def timeseries_change(request, scenario_internal_id: UUID, internal_id: UUID):
     if request.method == "POST":
         form = ChangeTimeseriesForm(request.POST, instance=timeseries)
         if form.is_valid():
+            form.instance.updated_user = request.user
             form.save()
             hx_trigger = ", ".join(
                 [

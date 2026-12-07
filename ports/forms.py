@@ -226,6 +226,7 @@ def ScenarioItemFormFactory(
                 if k in self.fields and k != "internal_ids" and v not in [None, ""]
             }
             data["updated_at"] = timezone.now()
+            data["updated_user"] = self.scope_user
             if self.instance._meta.model == Area:
                 grids = []
                 for key in data.copy():

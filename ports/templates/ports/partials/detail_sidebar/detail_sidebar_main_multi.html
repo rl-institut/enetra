@@ -78,7 +78,7 @@
       <label class="font-semibold text-[16px] text-[#1e293b]">{{ instances.0.get_area_type_display }} Options</label>
       <c-select.index classButton="border-[#cbd5e1]!" :inputName=form.usage.name :selectedValue=form.usage.value>
         {% for value, label in form.fields.usage.choices %}
-          <c-select.button selectValue={{ value|default:"" }}>
+          <c-select.button selectValue="{{ value|default:"" }}" >
             {{ label }}
           </c-select.button>
         {% endfor %}
