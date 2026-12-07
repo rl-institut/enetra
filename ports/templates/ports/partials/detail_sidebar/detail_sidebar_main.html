@@ -119,7 +119,7 @@
             </div>
       <c-select.index classButton="border-[#cbd5e1]!" :inputName=form.usage.name :selectedValue="form.usage.value" :field="form.usage"  >
         {% for value, label in form.usage.field.choices %}
-          <c-select.button selectValue={{value|default:""}}>
+          <c-select.button selectValue="{{value|default:''}}">
             {{ label }}
           </c-select.button>
         {% endfor %}
