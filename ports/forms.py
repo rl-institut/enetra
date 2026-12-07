@@ -354,6 +354,11 @@ class ScopedModelForm(forms.ModelForm):
         """
         pass
 
+    def save(self, commit=True):
+        self.instance.updated_user = self.scope_user
+        instance = super().save(commit)
+        return instance
+
     def own_or_current(self, field_name: str, model: type[ScenarioItem]) -> QuerySet:
         """Items of the user in the scenario, plus the currently selected one"""
         allowed = Q(manager=self.scope_user, scenario=self.scope_scenario)
@@ -617,6 +622,11 @@ class EnergyCostForm(ScopedModelForm):
             "hydrogen_price",
             "ammonia_price",
         )
+
+    def save(self, commit=True):
+        self.instance.updated_user = self.scope_user
+        instance = super().save(commit)
+        return instance
 
 
 class CreateScenarioForm(forms.ModelForm):

@@ -386,14 +386,10 @@ def changes(request, scenario_internal_id: UUID):
 
     filter = {"scenario": scenario, "created_at__gte": query_time}
     changed_items_query = ChangedItem.objects.filter(**filter)
-    if request.user.is_authenticated:
-        user_filter = filter | {"manager": request.user}
-        other_exclude = {"manager": request.user}
-        user_changes_count = changed_items_query.filter(manager=request.user).count()
-        other_changes_count = changed_items_query.exclude(manager=request.user).count()
-    else:
-        user_filter = filter | {"manager__isnull": True}
-        other_exclude = {"manager__isnull": True}
+    user_filter = filter | {"updated_user": request.user}
+    other_exclude = {"updated_user": request.user}
+    user_changes_count = changed_items_query.filter(manager=request.user).count()
+    other_changes_count = changed_items_query.exclude(manager=request.user).count()
 
     user_changes_count = 0
     other_changes_count = 0
@@ -409,7 +405,7 @@ def changes(request, scenario_internal_id: UUID):
     if otherchanges:
         exclude = other_exclude
         filter = filter
-    elif request.user.is_authenticated:
+    else:
         filter = user_filter
         exclude = {}
 
@@ -2230,7 +2226,7 @@ def energy_cost(request, scenario_internal_id: UUID):
             "Created energy cost on get request. This can happen for old scenarios, but in general, get requests should not trigger db mutations."
         )
     if request.method == "POST":
-        form = EnergyCostForm(request.POST, instance=instance)
+        form = EnergyCostForm.bind_form(request.user, scenario)(request.POST, instance=instance)
         if form.is_valid():
             form.save()
     else:
