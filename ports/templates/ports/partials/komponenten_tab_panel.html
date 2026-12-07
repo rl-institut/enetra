@@ -1,5 +1,7 @@
+{% load core_extras %}
 {% load static %}
 {% static 'ports/icons/sprite.svg' as sprite_url %}
+{% with selectedItem=selected_item|default:"" %}
 <div class="bg-white content-stretch flex flex-col gap-[24px] items-start relative size-full">
   <!-- {/* Flächenbezogene Komponenten Section */} -->
   <c-expand.index expanded>
@@ -116,6 +118,10 @@
     </div>
 
     {% partialdef user-template-list  inline %}
+      {% comment %}
+       define sprite url again, so the partial can easily be used from other locations
+      {% endcomment %}
+    {% static 'ports/icons/sprite.svg' as sprite_url %}
     <div id="user_template_list" class="border border-[#cbd5e1] rounded-[8px] bg-[#f8fafc] [&_.cotton-list]:rounded-[7px] "
         hx-get="{% url "ports:user_template_list" %}"
         hx-trigger="refresh-user-templates from:body"
@@ -124,6 +130,7 @@
       >
         <form>
           <c-list.index id="vorlagen-list" :border=False customTitle hiddenInputName="vorlagen_selection"
+        @detail-sidebar-closed.document="$el.querySelectorAll('input:checked').forEach(el=>{el.checked=false; dispatchItemSelection(el.value, false)}); selected = null"
         hx-target="#detailSidebar"
         hx-indicator="#detailSidebar"
         hx-swap="innerHTML scroll:top"
@@ -137,13 +144,13 @@
       </div>
           </c-slot>
           {% for item  in item_templates %}
-            {% url item.rud_url scenario_internal_id=scenario.internal_id model=item.model_name as rud_url %}
+          {% url item.rud_url scenario_internal_id=scenario.internal_id model=item.model_name as rud_url %}
           <c-list.item
             id='button-list-item-{{ item.internal_id }}'
             :hx-swap-oob="true"
             :defaultHxDetails=True
             :active=True
-            :selected=None
+            :selected="{{item.internal_id|eq_uuid:selectedItem}}"
             :item=item
             :get_url=rud_url
             value='{{ item.internal_id }}'
@@ -163,3 +170,4 @@
   </div>
   </c-expand.index>
 </div>
+{% endwith %}
