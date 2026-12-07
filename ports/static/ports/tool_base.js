@@ -41,35 +41,32 @@ document.addEventListener("htmx:oobBeforeSwap", (event) => {
     }
 })
 
-// Stop insertion of elements with the same updatedat dataset value
+// Stop insertion of stale elements.
 document.addEventListener("htmx:oobBeforeSwap", (event) => {
-    // when inserting oob via beforeend or similar methods, the fragment is a dom element
-    // when inserting via outerHTML its a fragment, which does not carry a dataset.
-    // in this case the firstchild carries it
-    const frag = event.detail.fragment;
-    const el = frag instanceof DocumentFragment ? frag.firstElementChild : frag;
-    // Check if the event has a uniqueid identifier
-    const updatedat = el.dataset?.updatedat;
-    if (!updatedat) return;
-    const id = el.id;
-    const oldEl = document.getElementById(id)
-    if (!oldEl) return;
-    const oldTs = Number(oldEl.dataset.updatedat);
-    const newTs = Number(updatedat);
-    const isPush = "push" in el.dataset;
-    let shouldSwap
-    if (isPush) {
-        // push: needs strictly newer data;
-        shouldSwap = newTs > oldTs
-    } else {
-        // own response: anything not older
-        shouldSwap = newTs >= oldTs
-    }
-    if (!shouldSwap) {
-        console.log("Stale swap prevented");
-        event.detail.shouldSwap = false;
-    }
-})
+  // when inserting oob via beforeend or similar methods, the fragment is a dom element
+  // when inserting via outerHTML its a fragment, which does not carry a dataset.
+  // in this case the firstchild carries it
+  const frag = event.detail.fragment;
+  const el = frag instanceof DocumentFragment ? frag.firstElementChild : frag;
+  // Check if the event has a uniqueid identifier
+  const updatedat = el.dataset?.updatedat;
+  if (!updatedat) return;
+  const id = el.id;
+  const oldEl = document.getElementById(id);
+  if (!oldEl) return;
+  const oldTs = Number(oldEl.dataset.updatedat);
+  const newTs = Number(updatedat);
+  const isPush = "push" in el.dataset;
+  // isPush is true when its an sse update (not user initiated)
+  // only swap sse updates if their update time is fresher than the currently rendered state
+  // when the user requested the fetch (isPush==false) we also swap in content with the same updatetime.
+  // The user might have messed with inputs and wants to restore them
+  const shouldSwap = isPush ? newTs > oldTs : newTs >= oldTs;
+  if (!shouldSwap) {
+    console.log("Stale swap prevented");
+    event.detail.shouldSwap = false;
+  }
+});
 
 // oob-swaps which include inputs might want to preserve their frontend state.
 // E.g. a checked input with label foo is replaced oob with a checkbox with an adjusted label foobar
