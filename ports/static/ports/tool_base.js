@@ -222,7 +222,7 @@ function toggle_visible_cotton_list(container) {
     // this can be used for component toggles too, if some adjustments to map highlighting are made
     // (components do not have map highlighting yet)
     //
-    // make sure the list is in bulkMode before
+    // make sure the list is in bulkMode
     if (!Alpine.$data(container).isBulkMode) {
         return
     }

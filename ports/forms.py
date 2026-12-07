@@ -12,7 +12,6 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import ForeignKey
 from django.db.models import Q
 from django.db.models import QuerySet
-from django.db.models import TextChoices
 from django.forms import CharField
 from django.forms import ValidationError
 from django.forms import modelform_factory
@@ -435,17 +434,12 @@ class AreaFormBase(ScopedModelForm):
 
         usage_choices = Area.UsageChoices.choices
         if self.multi:
-            # dict choices.choices = key: choice_value, value: choice_label->can't cast to dict directly
-            # textchoices expects choice_label:choice_value
-            usage_choices = TextChoices(
-                "MultiUsageChoices",
-                {
-                    **{x[1]: x[0] for x in usage_choices},
-                    "Keine Anpassung vornehmen": "",
-                },
-            )
+            usage_choices.append(("", "Keine Anpassung vornehmen"))
             # "" choice is only allowed if not required
             self.fields["usage"].required = False
+            # for mixed values set initial value to "Keine Anpassung.."
+            # without it default of Unknown would be shown.
+            self.fields["usage"].initial = ""
 
         self.fields["usage"].choices = usage_choices
 
