@@ -71,7 +71,7 @@
         {{form.non_field_errors}}
     <!-- {/* Area Type Dropdown */} -->
     <div class="flex flex-col gap-[8px]">
-      <label class="font-semibold text-[16px] text-[#1e293b]">Flächen Optionen</label>
+      <label class="font-semibold text-[16px] text-[#1e293b]">Flächen-Optionen</label>
       <c-select.index classButton="border-[#cbd5e1]!" :inputName=form.usage.name :selectedValue=form.usage.value>
         {% for value, label in form.fields.usage.choices %}
           <c-select.button selectValue={{ value|default:"" }}>

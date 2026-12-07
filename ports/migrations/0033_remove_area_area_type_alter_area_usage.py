@@ -7,6 +7,9 @@ def set_null_usage_to_unknown(apps, schema_editor):
     Area = apps.get_model("ports", "Area")
     Area.objects.filter(usage__isnull=True).update(usage="unknown")
 
+def set_unknown_to_null(apps, schema_editor):
+    Area = apps.get_model("ports", "Area")
+    Area.objects.filter(usage="unknown").update(usage=None)
 
 class Migration(migrations.Migration):
 
@@ -20,7 +23,7 @@ class Migration(migrations.Migration):
             name='area_type',
         ),
         migrations.RunPython(
-            set_null_usage_to_unknown, migrations.RunPython.noop
+            set_null_usage_to_unknown, set_unknown_to_null
         ),
         migrations.AlterField(
             model_name='area',

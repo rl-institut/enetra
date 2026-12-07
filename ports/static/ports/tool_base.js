@@ -228,12 +228,11 @@ function toggle_visible_cotton_list(container) {
     }
 
     var visible_items = [...container.querySelectorAll('input')].filter(e => e.checkVisibility());
-    var elements = visible_items;
-    let ids = [...elements].map((x) => x.value)
+    let ids = [...visible_items].map((x) => x.value)
 
     var event = new CustomEvent('map-bulk-toggle-highlight', { detail: { value: ids } });
-    window.dispatchEvent(event)
-    elements.forEach(element => {
+    window.dispatchEvent(event);
+    visible_items.forEach(element => {
         element.checked = !element.checked;
     });
     let selected = Array.from(container.querySelectorAll('input:checked')).map((i) => i.value);

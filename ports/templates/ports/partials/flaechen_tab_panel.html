@@ -13,7 +13,7 @@
       x-data="{ search: null }" >
       <input type='search'
         class="w-full max-w-sm border-0 border-b border-gray-300 bg-transparent px-1 py-2 text-sm outline-none focus:border-gray-900"
-        placeholder="Fläche Suchen"
+        placeholder="Fläche suchen"
         x-model='search'
         x-effect="searchName( search, document.querySelector('#flaechen-tab-area-list div.slot'),'.cotton-list-item')"
 
@@ -23,7 +23,7 @@
         x-show="search"
         x-on:click="search = ''"
         class="absolute text-xl right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
-        aria-label="Clear search"
+        aria-label="Suche beenden"
       >
         &times;
       </button>
@@ -47,7 +47,7 @@
               @click="toggle_visible_cotton_list($el.closest('.cotton-list'))"
               title="Alle sichtbaren Flächen aus- bzw. abwählen"
               class="leading-[normal] flex items-center justify-center py-1 px-3 rounded-[100px] shrink-0 cursor-pointer select-none ring ring-[#cbd5e1] ring-1 ring-inset hover:bg-[#e2e8f0] transition-colors font-['Inter:Medium',sans-serif] font-medium text-[#1e293b] text-[12px]"
-            >Auswahl umschalten</button>
+            >Auswahl umkehren</button>
             <c-list.button ></c-list.button>
           </div>
         </c-slot>
