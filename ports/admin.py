@@ -79,6 +79,11 @@ class ScenarioAdmin(ModelAdmin, GuardedModelAdmin):
 
     get_queryset = get_queryset
     has_change_permission = has_change_permission
+
+    search_fields = ["id", "name", "manager__username"]
+    list_filter = ["manager__username"]
+    list_display = ("id", "name", "manager")
+
     # has_delete_permission = has_delete_permission
 
 
@@ -86,7 +91,8 @@ methods = {
     "get_queryset": get_queryset,
     "has_change_permission": has_change_permission,
     "has_delete_permission": has_delete_permission,
-    "search_fields": ("name",),
+    "search_fields": ("id", "name", "manager__username"),
+    "list_filter": ("manager__username",),
     "list_display": ("id", "name", "manager"),
 }
 
