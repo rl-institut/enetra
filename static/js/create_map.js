@@ -100,17 +100,23 @@ class MyMap {
     this.labelLayer = L.layerGroup();
     this.hoverLayer = L.layerGroup().addTo(this.map);
     this._updateLabelVisibility();
-    this.map.on('zoomend', () => this._updateLabelVisibility());
+    this.map.on('zoomend', () => { this._updateLabelVisibility() });
   }
 
   // Area name labels clutter the map at low zoom on large scenarios, so only show them
   // once the user has zoomed in far enough to read them individually.
   _updateLabelVisibility() {
+    // missing labelLayer
     if (!this.labelLayer) return;
     const show = this.map.getZoom() >= this.labelMinZoom;
     const onMap = this.map.hasLayer(this.labelLayer);
-    if (show && !onMap) this.labelLayer.addTo(this.map);
-    if (!show && onMap) this.map.removeLayer(this.labelLayer);
+    if (show && !onMap) {
+      this.hoverLayer.clearLayers() // release shared markers.
+      this.labelLayer.addTo(this.map);
+    }
+    if (!show && onMap) {
+      this.map.removeLayer(this.labelLayer);
+    }
   }
 
   disableDraw() {
@@ -349,13 +355,30 @@ class MyMap {
             // });
           });
 
+          // Moving between the polygon and its own markers (icons/popovers sit above the
+            // polygon) must not count as leaving, otherwise the label is constantly removed and re-added
+          const isOwnElement = (el) => !!el && (
+            layer.getElement()?.contains(el) ||
+            builtMarkers.some((marker) => marker.getElement()?.contains(el))
+          );
+          const hideHoverLabels = (evt) => {
+            if (isOwnElement(evt.relatedTarget)) return;
+            this.hoverLayer.clearLayers();
+          };
+
           // When the zoom-based labels are hidden, reveal this area's label on hover instead
           layer.on('mouseover', () => {
             if (this.map.hasLayer(this.labelLayer)) return;
             builtMarkers.forEach((marker) => marker.addTo(this.hoverLayer));
           });
-          layer.on('mouseout', () => {
-            this.hoverLayer.clearLayers();
+          layer.on('mouseout', (e) => hideHoverLabels(e.originalEvent));
+          // listen to mouseleave events on the marker, when they were added.
+          // this removes the marker, if the mouseleave event does not enter
+          // a layer element (isOwnElement(evt.relatedTarget)==false)
+          builtMarkers.forEach((marker) => {
+            marker.on('add', () => {
+              marker.getElement()?.addEventListener('mouseleave', hideHoverLabels);
+            });
           });
         }
       });
