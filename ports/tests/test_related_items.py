@@ -90,8 +90,7 @@ class RelatedItemsTestBase(TestCase):
             scenario=s,
             name=name,
             manager=cls.user,
-            area_type=Area.AreaTypeChoices.BUILDING,
-            usage=Area.BuildingUsageChoices.OFFICE,
+            usage=Area.UsageChoices.OFFICE,
             geom=GEOSGeometry(POLY),
         )
         cls.a1, cls.a2, cls.a3 = mk_area("a1"), mk_area("a2"), mk_area("a3")

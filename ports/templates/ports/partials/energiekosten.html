@@ -4,10 +4,22 @@
 <form class="flex flex-col gap-3"
   autocomplete="off"
   id="scenario-energy-cost-form"
+  {% comment %}
+    normal swap is disabled and everything is oob
+  {% endcomment %}
+  hx-swap='none'
   hx-swap-oob="true"
+  {% comment %}
+  if the render comes from a sse update we only allow the swap if its newer
+  if the render is user initiated its allowed even if its updatedat time is equal to the current rendered time (refresh form case)
+  {% endcomment %}
+  {% if sse_update %}data-push{% endif %}
+  data-updatedat="{{form.instance.updated_at|date:'U.u'}}"
+
 >
   <div class="py-4 px-0">
     <div class="flex justify-end pb-4 gap-2">
+
 
       <button
         type='submit'
@@ -15,17 +27,26 @@
         hx-disabled-elt='this'
         hx-target="closest form"
         hx-validate='true'
-        class="text-[#0e7490] font-semibold text-sm hover:opacity-80 transition-opacity flex items-center gap-2 cursor-pointer"
-        x-data="{show:true}" @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
+
+        class="text-[#0e7490] font-semibold text-sm hover:opacity-80 transition-all duration-300 flex items-center gap-2 cursor-pointer px-3 py-0.5 rounded-full"
+        x-data="{show:true}" @click="show=false" x-init=" setTimeout(()=>show=false, 2000)"
+
+        {% if sse_update or request.method != "POST" %}
+        {% elif form.errors %}
+        x-bind:class="show ? 'bg-red-100 text-red-800!' : ''"
+        {% else %}
+        x-bind:class="show ? 'bg-green-100 text-green-800!' : ''"
+        {% endif %}
+
       >
         <p x-show="show">
           {% comment %}
-          the template is also directly rendered_to_string without a request in cases of updates.
-          In this case we dont want to show Gespeichert
+          sse_update is set by EnergyCost.render_form for updates pushed to all clients.
+          Only the response to the user's own POST shows Gespeichert / Fehlgeschlagen
           {% endcomment %}
-          {% if request.method == "GET" or not request.method %}
+          {% if sse_update or request.method != "POST" %}
           Speichern
-          {% elif request.method == "POST" and form.errors %}
+          {% elif form.errors %}
           Fehlgeschlagen
           {% else %}
           Gespeichert

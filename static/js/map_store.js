@@ -11,9 +11,9 @@ document.addEventListener('alpine:init', () => {
   });
   const mapStore = Alpine.store('map');
 
-  function stopEdit(){
-      mapStore.editingElements = new Set();
-      dispatchMapRedraw();
+  function stopEdit() {
+    mapStore.editingElements = new Set();
+    dispatchMapRedraw();
   }
   // User presses escapse or enter
   window.addEventListener('keyup', (event) => {
@@ -23,7 +23,15 @@ document.addEventListener('alpine:init', () => {
   });
   // User presses escapse or enter
   window.addEventListener('map-stop-edit', (event) => {
-      stopEdit();
+    stopEdit();
+  });
+
+  window.addEventListener('map-bulk-toggle-highlight', (event) => {
+    const layerIds = event.detail.value;
+    layerIds.forEach(x =>
+      toggleSet(mapStore.highlightElements, x)
+    )
+    dispatchMapRedraw();
   });
 
   window.addEventListener('map-item-stop-highlight', (event) => {
