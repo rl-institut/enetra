@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 UNITS = {
     "power_kw": "kW",
     "efficiency": "[-]",
+    "power_to_heat_ratio": "[-]",
     "power_min": "kW",
     "power_max": "kW",
     "capex": "€",
@@ -242,6 +243,15 @@ class ItemTemplate(models.Model):
     # as a suffix.
     display_formatters: ClassVar[dict[str, Callable[[Any], str]]] = {}
 
+    # Fields highlighted in the map hover popup (templates/cotton/map_element_popup.html),
+    # in display order. Labels come from each field's verbose_name.
+    popup_fields: ClassVar[list[str]] = []
+
+    @classmethod
+    def popup_select_related(cls) -> list[str]:
+        """popup_fields that are foreign keys, to be fetched via select_related"""
+        return [name for name in cls.popup_fields if cls._meta.get_field(name).many_to_one]
+
     def display_value(self, field_name: str) -> str:
         """Format field_name's current value for display, e.g. in a template via
         {% load display %}{{ instance|display:"power_kw" }}.
@@ -254,6 +264,8 @@ class ItemTemplate(models.Model):
         formatter = self.display_formatters.get(field_name)
         if formatter:
             return formatter(value)
+        if self._meta.get_field(field_name).choices:
+            return getattr(self, f"get_{field_name}_display")()
         unit = UNITS.get(field_name)
         return f"{number_format(value, 2)} {unit}" if unit else str(value)
 
@@ -580,20 +592,21 @@ class Area(ScenarioItem):
         return instance
 
     @classmethod
-    def electric_component_accessor_names(cls):
+    def area_component_accessor_names(cls):
+        """Accessor names of all component sets placed on an area (electric components and storage)"""
         accessor_list = []
         for field in cls._meta.get_fields():
-            if field.is_relation and issubclass(field.related_model, ElectricComponent):
+            if field.is_relation and issubclass(field.related_model, ElectricComponent | Storage):
                 accessor_list.append(field.accessor_name)
         return accessor_list
 
-    def get_all_electric_components(self):
-        accessor_names = self.electric_component_accessor_names()
-        electric_component_managers = []
+    def get_all_components(self):
+        accessor_names = self.area_component_accessor_names()
+        component_managers = []
         for name in accessor_names:
             related_set = getattr(self, name)
-            electric_component_managers.append(related_set.all())
-        return electric_component_managers
+            component_managers.append(related_set.all())
+        return component_managers
 
 
 # FIXME: A load template is not part of an area. What permission state should it have?
@@ -1045,6 +1058,7 @@ class AbstractGenerator(models.Model):
 
     list_icon = "icon.generator"
     icon = "icon.generator"
+    popup_fields = ["carrier", "power_kw", "efficiency"]
 
     class CarrierChoices(models.TextChoices):
         DIESEL = "diesel", "Diesel"
@@ -1084,6 +1098,7 @@ class AbstractHeating(models.Model):
 
     list_icon = "icon.heating"
     icon = "icon.heating"
+    popup_fields = ["carrier", "power_kw", "efficiency"]
 
     class CarrierChoices(models.TextChoices):
         DIESEL = "diesel", "Diesel"
@@ -1124,6 +1139,7 @@ class AbstractCHP(models.Model):
 
     list_icon = "icon.chp"
     icon = "icon.chp"
+    popup_fields = ["carrier", "power_kw", "power_to_heat_ratio", "efficiency"]
 
     class CarrierChoices(models.TextChoices):
         DIESEL = "diesel", "Diesel"
@@ -1184,6 +1200,7 @@ class AbstractFuelCell(models.Model):
 
     list_icon = "icon.fuelcell"
     icon = "icon.fuelcell"
+    popup_fields = ["power_kw", "power_to_heat_ratio", "efficiency"]
 
     # override of electric components efficiency which would be used otherwise
     efficiency = models.FloatField(
@@ -1224,6 +1241,7 @@ class AbstractElectrolyzer(models.Model):
 
     list_icon = "icon.electrolyzer"
     icon = "icon.electrolyzer"
+    popup_fields = ["power_kw", "efficiency", "power_min", "power_max"]
 
     class Meta:
         abstract = True
@@ -1251,6 +1269,11 @@ class AbstractHeatpump(models.Model):
 
     list_icon = "icon.heat_pump"
     icon = "icon.heat_pump"
+    popup_fields = ["heatsource", "power_kw", "efficiency"]
+    # COP is a plain ratio (> 1 possible), not a fraction to show as percent
+    display_formatters: ClassVar[dict[str, Callable[[Any], str]]] = {
+        "efficiency": lambda v: number_format(v, 2),
+    }
 
     # carrier is always electricity
     class HeatChoices(models.TextChoices):
@@ -1258,6 +1281,7 @@ class AbstractHeatpump(models.Model):
         WATER = "water", "Wasser"
 
     heatsource = models.CharField(
+        verbose_name=_("Wärmequelle"),
         choices=HeatChoices,
         blank=False,
         null=True,
@@ -1306,6 +1330,7 @@ class AbstractSolar(models.Model):
 
     list_icon = "icon.solar"
     icon = "icon.solar"
+    popup_fields = ["power_kw", "surface_area_installed", "profile"]
 
     profile = models.ForeignKey(
         "SolarRadiation",
@@ -1375,6 +1400,14 @@ class Solar(AbstractSolar, ElectricComponent):
 
 class AbstractStorage(models.Model):
     """Generic energy storage"""
+
+    popup_fields = ["carrier", "capacity_installed", "efficiency_load", "efficiency_store"]
+    display_formatters: ClassVar[dict[str, Callable[[Any], str]]] = {
+        # unit depends on the carrier (kWh or l)
+        "capacity_installed": lambda v: number_format(v, 2),
+        "efficiency_load": lambda v: number_format(v * 100, 2) + " %",
+        "efficiency_store": lambda v: number_format(v * 100, 2) + " %",
+    }
 
     class CarrierChoices(models.TextChoices):
         ELECTRICITY = "electricity", "Strom"  # battery

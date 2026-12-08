@@ -1,63 +1,28 @@
 {% load display %}
 <c-vars instance ></c-vars>
-<div
-  style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px"
-  class="pointer-events-auto"
-  onclick="event.stopPropagation()"
->
-    {{ icon }}
-    <div>
-        <div class="font-['Inter',sans-serif] font-semibold text-[14px] text-[#1e293b]">
-            {{ instance.name|default:"Kein Titel" }}
+<div class="font-[Inter,sans-serif]">
+    <div class="flex items-center gap-2 mb-2 pointer-events-auto">
+        {{ icon }}
+        <div>
+            <div class="font-semibold text-sm text-slate-800">{{ instance.name|default:"Kein Titel" }}</div>
+            <div class="text-xs text-slate-500">{{ instance.verbose_name|default:"Kein Name" }}</div>
         </div>
-
-        <div class="font-['Inter',sans-serif] text-[12px] text-[#64748b]">
-            {{ instance.verbose_name|default:"Kein Name" }}
-        </div>
+        <div class="ml-auto font-semibold text-xs text-cyan-600 cursor-pointer"
+             x-data="{}"
+             @click="$dispatch('select-instance-{{ instance.internal_id }}')">Öffnen</div>
     </div>
-<div
-    class="ml-auto font-['Inter',sans-serif] font-semibold text-[12px] text-[#0891b2] cursor-pointer"
-    x-data="{}"
-    @click="$dispatch('select-instance-{{ instance.internal_id }}')"
->
-    Öffnen
-</div>
-</div>
-<div style="height: 1px; background: #e2e8f0; margin: 12px 0;"></div>
-
-    <div style="font-family: 'Inter', sans-serif;
-    font-size: 12px;
-    color: #64748b;
-    line-height: 1.6">
-    {% if content %}
-        {{content}}
-    {% else %}
-        <div class="flex justify-between mb-1">
-            <span>Vorlage:</span>
-            <span class="text-[#1e293b] font-medium">{{instance.model_name}} <-Nur Modelname</span>
-        </div>
-        {% partialdef "key-value-row" %}
-        {% if value %}
-            <div class="flex justify-between mb-1">
-                <span>{{key}}:</span>
-                <span class="text-[#1e293b] font-medium">{{value}}</span>
-            </div>
-         {% endif %}
-        {% endpartialdef %}
-
-        {% with key="Typ" value="Heizkessel Nicht Implemented"  %}
-        {% partial "key-value-row" %}
-        {% endwith %}
-
-        {% with key="Energieträger" value=instance.carrier_verbose  %}
-        {% partial "key-value-row" %}
-        {% endwith %}
-
-        {% with key="Kapazität" value=instance|display:"power_kw"  %}
-        {% partial "key-value-row" %}
-        {% endwith %}
-        {% with key="Effizienz" value=instance|display:"efficiency"  %}
-        {% partial "key-value-row" %}
-        {% endwith %}
-    {% endif %}
+    <div class="h-px bg-slate-200 my-3"></div>
+    <div class="text-xs text-slate-500 leading-relaxed">
+        {% if content %}
+            {{ content }}
+        {% else %}
+            {# fields per model are configured via popup_fields on the model #}
+            {% for field_name in instance.popup_fields %}
+                <div class="flex justify-between gap-4 mb-1">
+                    <span>{{ instance|field_label:field_name }}:</span>
+                    <span class="text-slate-800 font-medium">{{ instance|display:field_name }}</span>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
 </div>

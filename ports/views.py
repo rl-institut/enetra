@@ -22,6 +22,7 @@ from django.db.models import BooleanField
 from django.db.models import ForeignObjectRel
 from django.db.models import Model as DjangoModel
 from django.db.models import ObjectDoesNotExist
+from django.db.models import Prefetch
 from django.db.models import Value
 from django.db.transaction import atomic
 from django.forms import model_to_dict
@@ -82,6 +83,7 @@ from .models import Load
 from .models import Project
 from .models import Scenario
 from .models import ScenarioItem
+from .models import Storage
 from .models import StorageTemplate
 from .models import Timeseries
 from .util import duplicate_project
@@ -474,17 +476,27 @@ def changes(request, scenario_internal_id: UUID):
 
 
 def prefetch_all_related(qs):
-    """Add all related Sets to the query"""
+    """Add all related component sets (electric components and storage) to the query,
+    joining the related objects shown in the map popup (e.g. the solar profile)"""
     model = qs.model
-    related_lookups = [
-        field.get_accessor_name()
+    prefetches = [
+        # prefetch gets the components like solar, generator etc.
+        # the queryset also selects related values, like solar_set__profile
+        # without it area.solar_set.first().profile.name would generate an extra query
+        # on each solar instance lookup
+        Prefetch(
+            field.get_accessor_name(),
+            queryset=field.related_model.objects.select_related(
+                *field.related_model.popup_select_related()
+            ),
+        )
         for field in model._meta.get_fields()
         if isinstance(field, ForeignObjectRel)
         and field.auto_created
         and not field.hidden
-        and issubclass(field.related_model, ElectricComponent)
+        and issubclass(field.related_model, ElectricComponent | Storage)
     ]
-    return qs.prefetch_related(*related_lookups)
+    return qs.prefetch_related(*prefetches)
 
 
 def get_home_context(user: User, scenario: Scenario):
@@ -854,8 +866,9 @@ def scenario_results(request, scenario_internal_id: UUID):
                     }
                     for c in model_qs.order_by("id")
                 ]
-                for model_qs in area.get_all_electric_components()  # will not get storage
-                if model_qs.exists()
+                for model_qs in area.get_all_components()
+                # storage has no power_kw
+                if model_qs.model is not Storage and model_qs.exists()
             },
         }
         for area in scenario.area_set.filter(geom__isnull=False)
