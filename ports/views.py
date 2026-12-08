@@ -1622,6 +1622,9 @@ class DetailsView(View):
                 # the area containing this element has no way of knowing that elements inside of it
                 # were removed. by saving it, the state of it will be seen as stale and updated on the next refresh
                 self.instance.area.save()
+            self.instance.scenario.items_updated_at = timezone.now()
+            self.instance.scenario.save(update_fields=["items_updated_at"])
+            models.publish_change(self.instance.scenario.id)
 
         self.context["status"] = "deleted"
         response = self.details_render(
