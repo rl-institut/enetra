@@ -993,6 +993,12 @@
     --tw-translate-y: 100%;
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
+  .scale-105\! {
+    --tw-scale-x: 105% !important;
+    --tw-scale-y: 105% !important;
+    --tw-scale-z: 105% !important;
+    scale: var(--tw-scale-x) var(--tw-scale-y) !important;
+  }
   .rotate-45 {
     rotate: 45deg;
   }
@@ -1522,6 +1528,9 @@
   .bg-green-100 {
     background-color: var(--color-green-100);
   }
+  .bg-green-100\! {
+    background-color: var(--color-green-100) !important;
+  }
   .bg-green-200 {
     background-color: var(--color-green-200);
   }
@@ -1554,6 +1563,9 @@
   }
   .bg-red-100 {
     background-color: var(--color-red-100);
+  }
+  .bg-red-100\! {
+    background-color: var(--color-red-100) !important;
   }
   .bg-red-200 {
     background-color: var(--color-red-200);
@@ -1698,9 +1710,6 @@
   }
   .py-2 {
     padding-block: calc(var(--spacing) * 2);
-  }
-  .py-2\! {
-    padding-block: calc(var(--spacing) * 2) !important;
   }
   .py-2\.5 {
     padding-block: calc(var(--spacing) * 2.5);
@@ -2130,6 +2139,9 @@
   .text-green-800 {
     color: var(--color-green-800);
   }
+  .text-green-800\! {
+    color: var(--color-green-800) !important;
+  }
   .text-muted-foreground {
     color: var(--muted-foreground);
   }
@@ -2156,6 +2168,9 @@
   }
   .text-red-800 {
     color: var(--color-red-800);
+  }
+  .text-red-800\! {
+    color: var(--color-red-800) !important;
   }
   .text-secondary-foreground {
     color: var(--secondary-foreground);
@@ -2254,6 +2269,9 @@
   }
   .opacity-100 {
     opacity: 100%;
+  }
+  .opacity-100\! {
+    opacity: 100% !important;
   }
   .shadow {
     --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
@@ -2708,6 +2726,13 @@
       }
     }
   }
+  .hover\:bg-green-100\! {
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--color-green-100) !important;
+      }
+    }
+  }
   .hover\:bg-green-400 {
     &:hover {
       @media (hover: hover) {
@@ -2726,6 +2751,13 @@
     &:hover {
       @media (hover: hover) {
         background-color: var(--color-red-50);
+      }
+    }
+  }
+  .hover\:bg-red-100\! {
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--color-red-100) !important;
       }
     }
   }
@@ -2840,10 +2872,24 @@
       }
     }
   }
+  .hover\:text-green-800\! {
+    &:hover {
+      @media (hover: hover) {
+        color: var(--color-green-800) !important;
+      }
+    }
+  }
   .hover\:text-red-500 {
     &:hover {
       @media (hover: hover) {
         color: var(--color-red-500);
+      }
+    }
+  }
+  .hover\:text-red-800\! {
+    &:hover {
+      @media (hover: hover) {
+        color: var(--color-red-800) !important;
       }
     }
   }
@@ -2914,6 +2960,13 @@
     &:hover {
       @media (hover: hover) {
         opacity: 80%;
+      }
+    }
+  }
+  .hover\:opacity-100\! {
+    &:hover {
+      @media (hover: hover) {
+        opacity: 100% !important;
       }
     }
   }
@@ -3142,6 +3195,11 @@
   .disabled\:opacity-50 {
     &:disabled {
       opacity: 50%;
+    }
+  }
+  .disabled\:opacity-100\! {
+    &:disabled {
+      opacity: 100% !important;
     }
   }
   .has-\[ol\]\:has-\[li\]\:block {
@@ -3887,6 +3945,21 @@
   inherits: false;
   initial-value: 0;
 }
+@property --tw-scale-x {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-scale-y {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-scale-z {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
 @property --tw-rotate-x {
   syntax: "*";
   inherits: false;
@@ -4101,21 +4174,6 @@
   syntax: "*";
   inherits: false;
 }
-@property --tw-scale-x {
-  syntax: "*";
-  inherits: false;
-  initial-value: 1;
-}
-@property --tw-scale-y {
-  syntax: "*";
-  inherits: false;
-  initial-value: 1;
-}
-@property --tw-scale-z {
-  syntax: "*";
-  inherits: false;
-  initial-value: 1;
-}
 @keyframes enter {
   from {
     opacity: var(--tw-enter-opacity,1);
@@ -4136,6 +4194,9 @@
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
+      --tw-scale-x: 1;
+      --tw-scale-y: 1;
+      --tw-scale-z: 1;
       --tw-rotate-x: initial;
       --tw-rotate-y: initial;
       --tw-rotate-z: initial;
@@ -4186,9 +4247,6 @@
       --tw-backdrop-sepia: initial;
       --tw-duration: initial;
       --tw-ease: initial;
-      --tw-scale-x: 1;
-      --tw-scale-y: 1;
-      --tw-scale-z: 1;
       --tw-animation-delay: 0s;
       --tw-animation-direction: normal;
       --tw-animation-duration: initial;

@@ -678,7 +678,8 @@ class EnergyCost(ScenarioItem):
 
         form = EnergyCostForm(instance=self)
         scenario = self.scenario
-        context = {"scenario": scenario, "form": form}
+        # sse_update marks the render as a broadcast update, not a response to the user's own request
+        context = {"scenario": scenario, "form": form, "sse_update": True}
 
         return render_to_string("ports/partials/energiekosten.html", context)
 

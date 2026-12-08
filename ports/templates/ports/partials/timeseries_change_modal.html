@@ -26,17 +26,18 @@
       hx-disabled-elt="this"
       class="bg-[#0e7490] flex items-center justify-center gap-2 p-3 rounded-full w-full border-0 cursor-pointer hover:bg-[#0c647a] transition-colors text-white font-bold text-sm"
       x-cloak
-      x-data="{show:true}" @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
+      x-data="{show:true}"
+      @click="show=false" x-init="setTimeout(()=>show=false, 2000)"
     >
-      <p x-show="show">
-        {% if request.method == "GET" %}
+      <span x-show="show">
+        {% if request.method != "POST" %}
         Speichern
-        {% elif request.method == "POST" and form.errors %}
+        {% elif form.errors %}
         Fehlgeschlagen
         {% else %}
-        Gespeichert
+        ✓ Gespeichert
         {% endif %}
-      </p>
+      </span>
       <p x-show="!show">
         Speichern
       </p>
