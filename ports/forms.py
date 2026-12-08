@@ -222,6 +222,7 @@ def ScenarioItemFormFactory(
                 if k in self.fields and k != "internal_ids" and v not in [None, ""]
             }
             data["updated_at"] = timezone.now()
+            data["updated_user"] = self.scope_user
             if self.instance._meta.model == Area:
                 grids = []
                 for key in data.copy():
@@ -349,6 +350,11 @@ class ScopedModelForm(forms.ModelForm):
         Overwrite this in the subclasses
         """
         pass
+
+    def save(self, commit=True):
+        self.instance.updated_user = self.scope_user
+        instance = super().save(commit)
+        return instance
 
     def own_or_current(self, field_name: str, model: type[ScenarioItem]) -> QuerySet:
         """Items of the user in the scenario, plus the currently selected one"""
@@ -597,6 +603,11 @@ class EnergyCostForm(ScopedModelForm):
             "hydrogen_price",
             "ammonia_price",
         )
+
+    def save(self, commit=True):
+        self.instance.updated_user = self.scope_user
+        instance = super().save(commit)
+        return instance
 
 
 class CreateScenarioForm(forms.ModelForm):

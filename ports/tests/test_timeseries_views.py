@@ -66,6 +66,7 @@ class TimeseriesRenameViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.timeseries.refresh_from_db()
         self.assertEqual(self.timeseries.name, "New name")
+        self.assertEqual(self.timeseries.updated_user, self.manager)
         self.assertContains(response, "New name")
         self.assertContains(response, "Gespeichert")
 
@@ -299,6 +300,7 @@ class TimeseriesUploadViewTest(TestCase):
             pk__in=[self.load.pk, self.load2.pk]
         )
         self.assertEqual(new_loads.count(), 2)
+        self.assertTrue(all(load.updated_user == self.manager for load in new_loads))
 
         # The upload button posts the enclosing form, so use the rendered hidden internal_ids
         match = re.search(

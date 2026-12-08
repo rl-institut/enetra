@@ -247,6 +247,7 @@ class TemplatePostTest(ItemTemplateTestBase):
         self.assertEqual(self.generator_template.name, "Updated Template Name")
         self.assertAlmostEqual(self.generator_template.power_kw, 55.5)
         self.assertAlmostEqual(self.generator_template.efficiency, 0.9)
+        self.assertEqual(self.generator_template.updated_user, self.user)
 
     def test_post_blank_name_is_rejected(self):
         original_name = self.generator_template.name

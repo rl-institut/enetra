@@ -21,7 +21,7 @@
           <c-icon.circle_full/>
           <span>{{item.created_at|date:"j.n.Y H:i"}}</span>
           <span>•</span>
-          <span>{{item.manager|default:"Unbekannter User"}}</span>
+          <span>{{item.updated_user|default:"Unbekannter User"}}</span>
         </div>
           {{slot}}
         {% comment %}

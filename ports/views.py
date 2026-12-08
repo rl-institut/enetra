@@ -386,14 +386,10 @@ def changes(request, scenario_internal_id: UUID):
 
     filter = {"scenario": scenario, "created_at__gte": query_time}
     changed_items_query = ChangedItem.objects.filter(**filter)
-    if request.user.is_authenticated:
-        user_filter = filter | {"manager": request.user}
-        other_exclude = {"manager": request.user}
-        user_changes_count = changed_items_query.filter(manager=request.user).count()
-        other_changes_count = changed_items_query.exclude(manager=request.user).count()
-    else:
-        user_filter = filter | {"manager__isnull": True}
-        other_exclude = {"manager__isnull": True}
+    user_filter = filter | {"updated_user": request.user}
+    other_exclude = {"updated_user": request.user}
+    user_changes_count = changed_items_query.filter(manager=request.user).count()
+    other_changes_count = changed_items_query.exclude(manager=request.user).count()
 
     user_changes_count = 0
     other_changes_count = 0
@@ -409,7 +405,7 @@ def changes(request, scenario_internal_id: UUID):
     if otherchanges:
         exclude = other_exclude
         filter = filter
-    elif request.user.is_authenticated:
+    else:
         filter = user_filter
         exclude = {}
 
@@ -1024,7 +1020,7 @@ class ObjectTemplatesView(View):
             except ObjectDoesNotExist as err:
                 raise Http404("This item does not exist for the user") from err
 
-        self.Form = TemplateFormFactory(self.Model)
+        self.Form = TemplateFormFactory(self.Model).bind_form(request.user, None)
         self.template = "ports/partials/detail_sidebar/detail_sidebar_component_template.html"
 
     @method_decorator(login_required)
@@ -1070,7 +1066,7 @@ class ObjectTemplatesView(View):
             self.instance = self.Model.objects.create(
                 manager=request.user, name=f"{self.Model.verbose_name()} {count}"
             )
-            self.Form = TemplateFormFactory(self.Model)
+            self.Form = TemplateFormFactory(self.Model).bind_form(request.user, None)
             self.context["instance"] = self.instance
             self.context["internal_id"] = str(self.instance.internal_id)
             self.context["form"] = self.Form(
@@ -2181,6 +2177,7 @@ def timeseries_change(request, scenario_internal_id: UUID, internal_id: UUID):
     if request.method == "POST":
         form = ChangeTimeseriesForm(request.POST, instance=timeseries)
         if form.is_valid():
+            form.instance.updated_user = request.user
             form.save()
             hx_trigger = ", ".join(
                 [
@@ -2215,7 +2212,7 @@ def energy_cost(request, scenario_internal_id: UUID):
             "Created energy cost on get request. This can happen for old scenarios, but in general, get requests should not trigger db mutations."
         )
     if request.method == "POST":
-        form = EnergyCostForm(request.POST, instance=instance)
+        form = EnergyCostForm.bind_form(request.user, scenario)(request.POST, instance=instance)
         if form.is_valid():
             form.save()
     else:
