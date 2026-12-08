@@ -400,6 +400,9 @@ class ScenarioItem(ItemTemplate):
 
 
 def publish_change(scenario_id: int):
+    if not settings.REDIS_URL:
+        # Redis is optional (see settings.py): without it, live updates are disabled
+        return
     try:
         import redis
         from redis.exceptions import RedisError
