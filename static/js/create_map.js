@@ -100,13 +100,12 @@ class MyMap {
     this.labelLayer = L.layerGroup();
     this.hoverLayer = L.layerGroup().addTo(this.map);
     this._updateLabelVisibility();
-    this.map.on('zoomend', () => { this._updateLabelVisibility() });
+    this.map.on('zoomend', () => this._updateLabelVisibility());
   }
 
   // Area name labels clutter the map at low zoom on large scenarios, so only show them
   // once the user has zoomed in far enough to read them individually.
   _updateLabelVisibility() {
-    // missing labelLayer
     if (!this.labelLayer) return;
     const show = this.map.getZoom() >= this.labelMinZoom;
     const onMap = this.map.hasLayer(this.labelLayer);
@@ -356,7 +355,7 @@ class MyMap {
           });
 
           // Moving between the polygon and its own markers (icons/popovers sit above the
-            // polygon) must not count as leaving, otherwise the label is constantly removed and re-added
+          // polygon) must not count as leaving, otherwise the label is constantly removed and re-added
           const isOwnElement = (el) => !!el && (
             layer.getElement()?.contains(el) ||
             builtMarkers.some((marker) => marker.getElement()?.contains(el))
