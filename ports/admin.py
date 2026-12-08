@@ -80,10 +80,7 @@ class ScenarioAdmin(ModelAdmin, GuardedModelAdmin):
     get_queryset = get_queryset
     has_change_permission = has_change_permission
 
-    # /admin/ports/scenario/?manager__username=admin
-    # or
-    # /admin/ports/scenario/?id__gte=22
-    search_fields = ["id", "name"]
+    search_fields = ["id", "name", "manager__username"]
     list_filter = ["manager__username"]
     list_display = ("id", "name", "manager")
 
