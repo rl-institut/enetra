@@ -1,8 +1,7 @@
 {% load display %}
 <c-vars instance ></c-vars>
 <div class="font-[Inter,sans-serif]">
-    <div class="flex items-center gap-2 mb-2 pointer-events-auto"
-         onclick="event.stopPropagation()">
+    <div class="flex items-center gap-2 mb-2 pointer-events-auto">
         {{ icon }}
         <div>
             <div class="font-semibold text-sm text-slate-800">{{ instance.name|default:"Kein Titel" }}</div>

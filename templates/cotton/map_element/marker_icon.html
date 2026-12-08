@@ -27,6 +27,7 @@
           "
          @hide-popup.window="if (event.target !=$el)show=false"
          x-show="show"
+         onclick="event.stopPropagation()"
          style="position: absolute;
                 bottom: 28px;
                 left: 50%;
