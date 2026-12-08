@@ -17,30 +17,13 @@
         {% if content %}
             {{ content }}
         {% else %}
-            <div class="flex justify-between mb-1">
-                <span>Vorlage:</span>
-                <span class="text-slate-800 font-medium">{{ instance.model_name }} <-Nur Modelname</span>
-            </div>
-            {% partialdef "key-value-row" %}
-            {% if value %}
-                <div class="flex justify-between mb-1">
-                    <span>{{ key }}:</span>
-                    <span class="text-slate-800 font-medium">{{ value }}</span>
+            {# fields per model are configured via popup_fields on the model #}
+            {% for field_name in instance.popup_fields %}
+                <div class="flex justify-between gap-4 mb-1">
+                    <span>{{ instance|field_label:field_name }}:</span>
+                    <span class="text-slate-800 font-medium">{{ instance|display:field_name }}</span>
                 </div>
-            {% endif %}
-            {% endpartialdef %}
-            {% with key="Typ" value="Heizkessel Nicht Implemented" %}
-                {% partial "key-value-row" %}
-            {% endwith %}
-            {% with key="Energieträger" value=instance.carrier_verbose %}
-                {% partial "key-value-row" %}
-            {% endwith %}
-            {% with key="Kapazität" value=instance|display:"power_kw" %}
-                {% partial "key-value-row" %}
-            {% endwith %}
-            {% with key="Effizienz" value=instance|display:"efficiency" %}
-                {% partial "key-value-row" %}
-            {% endwith %}
+            {% endfor %}
         {% endif %}
     </div>
 </div>

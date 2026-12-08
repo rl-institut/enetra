@@ -46,7 +46,7 @@
       {% if form.instance.has_authorization %}
       <c-map-element.marker :name='form.instance.name'>
 
-      {% for item_set in form.instance.get_all_electric_components %}
+      {% for item_set in form.instance.get_all_components %}
 
       {% for component in  item_set %}
           <!-- Put a marker icon on the map -->

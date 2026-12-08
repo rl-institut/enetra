@@ -29,3 +29,9 @@ def display(instance, field_name):
                 field_name,
             )
     return instance.display_value(field_name)
+
+
+@register.filter(name="field_label")
+def field_label(instance, field_name):
+    """The verbose_name of a model field: {{ instance|field_label:"power_kw" }}"""
+    return instance._meta.get_field(field_name).verbose_name
