@@ -106,6 +106,12 @@ class Project(models.Model):
             prefetch_projects_users([self])
         return self._users_cache
 
+    def baseline_scenario(self) -> "Scenario":
+        return self.scenario_set.order_by("id").first()
+
+    def technology_scenarios(self) -> "Scenario":
+        return self.scenario_set.order_by("id").exclude(id=self.baseline_scenario().id)
+
 
 class Scenario(models.Model):
     # Instance which bundles ScenarioItems

@@ -3,6 +3,7 @@ import json
 import logging
 import traceback
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import datetime
 from datetime import timedelta
 from itertools import chain
@@ -52,6 +53,9 @@ from guardian.utils import clean_orphan_obj_perms
 from core.models import Invite
 from core.views import ensure_project_rights
 from ports.models import update_scenario_post_save
+from ports.results import SingleGridSummary
+from ports.results import grid_summary
+from ports.results import merge_grid_summaries_and_add_percent
 from ports.util import get_items_to_be_deleted
 
 from . import models  # needed to get all component classes
@@ -842,6 +846,72 @@ def start_solver(request, scenario_internal_id: UUID):
     return JsonResponse({"celery_task_id": celery_task.task_id})
 
 
+COMPARISON_COLORS = ["#3B82F6", "#4ADE80", "#FBBF24", "#F97316", "#A855F7", "#EC4899"]
+# KPI key -> True if a lower value is better
+COMPARISON_KPIS = {
+    "co2": True,
+    "energy_cost": True,
+    "self_sufficiency": False,
+    "investment": True,
+    "target_date": True,
+}
+
+
+def comparison_data(scenario: Scenario, color: str | None = None) -> dict:
+    """KPIs of a scenario shown in the scenario comparison table"""
+    # TODO: compute KPIs from scenario.result
+    return {"color": color, "best": set()} | dict.fromkeys(COMPARISON_KPIS)
+
+
+def mark_best_values(datas: list[dict]):
+    """Add the KPI key to data["best"] for the scenario(s) with the best value per KPI"""
+    for kpi, lower_is_better in COMPARISON_KPIS.items():
+        values = [d[kpi] for d in datas if d[kpi] is not None]
+        if not values:
+            continue
+        best = min(values) if lower_is_better else max(values)
+        for d in datas:
+            if d[kpi] == best:
+                d["best"].add(kpi)
+
+
+@login_required()
+def scenario_comparison(request, project_internal_id: UUID):
+    project = get_object_or_404(Project, internal_id=project_internal_id)
+    if not project.scenario_set.exists():
+        return HttpResponse("Es existieren noch keine Szenarios zum vergleichen")
+
+    if not has_authorization(project, request.user, "details"):
+        return HttpResponseForbidden()
+    # which scenarios should be compared?
+    # there is one base scenarios compared vs multiple other scenarios of the same project
+    base_uuid = request.GET.get("base")
+    if base_uuid:
+        base_scenario = get_object_or_404(Scenario, project=project, internal_id=base_uuid)
+    else:
+        base_scenario = project.baseline_scenario()
+
+    # uuids of scenarios to compare against
+    n_uuids = request.GET.getlist("scenario")
+    if n_uuids:
+        n_scenarios = list(Scenario.objects.filter(project=project, internal_id__in=n_uuids))
+    else:
+        # compare vs the first technology scenario by default
+        n_scenarios = list(project.technology_scenarios()[:1])
+
+    base_scenario.data = comparison_data(base_scenario)
+    for i, scenario in enumerate(n_scenarios):
+        scenario.data = comparison_data(
+            scenario, color=COMPARISON_COLORS[i % len(COMPARISON_COLORS)]
+        )
+    mark_best_values([s.data for s in n_scenarios])
+
+    context = dict(base_scenario=base_scenario, n_scenarios=n_scenarios, project=project)
+
+    response = render(request, "ports/szenarienvergleich.html", context)
+    return response
+
+
 @login_required()
 def scenario_results(request, scenario_internal_id: UUID):
     scenario = get_object_or_404(Scenario, internal_id=scenario_internal_id)
@@ -877,56 +947,14 @@ def scenario_results(request, scenario_internal_id: UUID):
     # gather electricity generation
     electric_grids = scenario.grid_set.filter(carrier=Grid.CarrierChoices.ELECTRICITY)
     electric_grid_internal_ids = electric_grids.values("internal_id")
-    grids = list()  # TODO: add other grids
+    grids: list[SingleGridSummary] = list()  # TODO: add other grids
     for grid in electric_grids:
         if not has_authorization(grid, request.user, "view"):
             continue
-        # find all sources of electricity (from_node=not grid, to_node=grid)
-        sources = result_data.filter(attribute="flow", to_node=grid.internal_id).exclude(
-            from_node__in=electric_grid_internal_ids
-        )
-        is_root = grid.connected_to is None
-        gc_timeseries = None
-        gc_peak_power = None
-        if is_root:
-            from_gc = (
-                result_data.filter(attribute="flow", from_node=None, to_node=grid.internal_id)
-                .first()
-                .value
-            )
-            to_gc = result_data.filter(
-                attribute="flow", from_node=grid.internal_id, to_node=None
-            ).first()
-            if to_gc is not None:
-                to_gc = to_gc.value
-                gc_timeseries = [a - b for a, b in zip(to_gc, from_gc, strict=False)]
-            else:
-                gc_timeseries = from_gc
-            gc_peak_power = max(gc_timeseries)
-        grids.append(
-            {
-                "name": grid.name,
-                "generation": round(sum([sum(s.value) for s in sources])),
-                "peak_power": gc_peak_power,
-                "areas": ", ".join([a.name for a in grid.areas.all()]),
-                "is_root": is_root,
-                "gc_ts": gc_timeseries,
-            }
-        )
-    total_generation = sum([g["generation"] for g in grids])
-    for v in grids:
-        if total_generation > 0:
-            v["percent"] = round(v["generation"] * 100 / total_generation)
-        else:
-            v["percent"] = 0
-    # total peak power: max of aggregated GC power
-    gc_all_ts = [grid["gc_ts"] for grid in grids if grid["is_root"]]
-    gc_sum_ts = map(sum, zip(*gc_all_ts, strict=True))
-    try:
-        total_peak_power = max(gc_sum_ts)
-    except ValueError:
-        # there may be no timeseries (no permission to view any)
-        total_peak_power = 0
+        summary = grid_summary(grid, result_data, electric_grid_internal_ids)
+        grids.append(summary)
+
+    grid_type_summary = merge_grid_summaries_and_add_percent(grids)
 
     timeindex = result_data.get(attribute="timeindex").value
     timeindex = [timezone.datetime.fromtimestamp(t).isoformat() for t in timeindex]
@@ -937,10 +965,10 @@ def scenario_results(request, scenario_internal_id: UUID):
         "result": result,
         "carto_api_token": settings.CARTO_API_TOKEN,
         "areas": areas,
-        "grids": grids,
+        "grids": [asdict(g) for g in grids],
         "time": timeindex,
-        "generation": {"electricity": total_generation},
-        "total_peak_power": total_peak_power,
+        "generation": {"electricity": grid_type_summary.total_generation},
+        "total_peak_power": grid_type_summary.total_peak_power,
     }
     return render(request, template_name="ports/ergebnisse.html", context=context)
 

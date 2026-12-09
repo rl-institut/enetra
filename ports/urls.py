@@ -153,6 +153,11 @@ urlpatterns = [
         name="ergebnisse",
     ),
     path(
+        "vergleich/<uuid:project_internal_id>/",
+        views.scenario_comparison,
+        name="vergleich",
+    ),
+    path(
         "debug/switch-user/<str:username>/",
         views.debug_switch_user,
         name="debug_switch_user",
