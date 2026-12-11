@@ -4,9 +4,12 @@ import logging
 import traceback
 from collections.abc import Iterable
 from dataclasses import asdict
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import datetime
 from datetime import timedelta
 from itertools import chain
+from typing import ClassVar
 from uuid import UUID
 from uuid import uuid4
 
@@ -53,9 +56,11 @@ from guardian.utils import clean_orphan_obj_perms
 from core.models import Invite
 from core.views import ensure_project_rights
 from ports.models import update_scenario_post_save
+from ports.results import ScenarioSummary
 from ports.results import SingleGridSummary
 from ports.results import grid_summary
 from ports.results import merge_grid_summaries_and_add_percent
+from ports.results import scenario_summary
 from ports.util import get_items_to_be_deleted
 
 from . import models  # needed to get all component classes
@@ -847,32 +852,49 @@ def start_solver(request, scenario_internal_id: UUID):
 
 
 COMPARISON_COLORS = ["#3B82F6", "#4ADE80", "#FBBF24", "#F97316", "#A855F7", "#EC4899"]
-# KPI key -> True if a lower value is better
-COMPARISON_KPIS = {
-    "co2": True,
-    "energy_cost": True,
-    "self_sufficiency": False,
-    "investment": True,
-    "target_date": True,
-}
+# color for compared scenarios which are not technology scenarios
+COMPARISON_FALLBACK_COLOR = "#94A3B8"
 
 
-def comparison_data(scenario: Scenario, color: str | None = None) -> dict:
-    """KPIs of a scenario shown in the scenario comparison table"""
-    # TODO: compute KPIs from scenario.result
-    return {"color": color, "best": set()} | dict.fromkeys(COMPARISON_KPIS)
+@dataclass
+class ScenarioSummaryDisplay:
+    """One row of the scenario comparison table: a scenario, its ScenarioSummary and
+    display data
+    """
 
+    KPIS: ClassVar[dict[str, bool]] = {
+        "co2_annual": True,
+        "costs_energy_annual": True,
+        "self_sufficiency": False,
+        "costs_invest": True,
+    }
+    """ScenarioSummary field name -> True if a lower value is better"""
 
-def mark_best_values(datas: list[dict]):
-    """Add the KPI key to data["best"] for the scenario(s) with the best value per KPI"""
-    for kpi, lower_is_better in COMPARISON_KPIS.items():
-        values = [d[kpi] for d in datas if d[kpi] is not None]
-        if not values:
-            continue
-        best = min(values) if lower_is_better else max(values)
-        for d in datas:
-            if d[kpi] == best:
-                d["best"].add(kpi)
+    scenario: Scenario
+    summary: ScenarioSummary
+    color: str | None = None
+    """Color of the scenario in the comparison (None for the base scenario)"""
+    best: set[str] = dataclass_field(default_factory=set)
+    """KPIS keys for which this scenario has the best value of all compared scenarios"""
+    target_date: datetime | None = None
+    """Date at which the scenario reaches its target. TODO: not computed yet"""
+
+    @property
+    def costs_invest_thousands(self) -> float:
+        """Investment costs in Tsd. €"""
+        return self.summary.costs_invest / 1000
+
+    @classmethod
+    def mark_best_values(cls, displays: list["ScenarioSummaryDisplay"]):
+        """Add the KPI name to `best` of the display(s) with the best value per KPI"""
+        for kpi, lower_is_better in cls.KPIS.items():
+            values = [v for d in displays if (v := getattr(d.summary, kpi)) is not None]
+            if not values:
+                continue
+            best = min(values) if lower_is_better else max(values)
+            for d in displays:
+                if getattr(d.summary, kpi) == best:
+                    d.best.add(kpi)
 
 
 @login_required()
@@ -891,23 +913,51 @@ def scenario_comparison(request, project_internal_id: UUID):
     else:
         base_scenario = project.baseline_scenario()
 
+    tech_scenarios = list(project.technology_scenarios())
     # uuids of scenarios to compare against
     n_uuids = request.GET.getlist("scenario")
     if n_uuids:
         n_scenarios = list(Scenario.objects.filter(project=project, internal_id__in=n_uuids))
     else:
-        # compare vs the first technology scenario by default
-        n_scenarios = list(project.technology_scenarios()[:1])
+        # compare vs the 4 technology scenario by default
+        n_scenarios = tech_scenarios[:4]
+    # make the defaults explicit in the URL. Only redirect if this adds missing params,
+    # otherwise a project without technology scenarios would redirect forever
+    if not base_uuid or (not n_uuids and n_scenarios):
+        query = {
+            "base": base_scenario.internal_id,
+            "scenario": [s.internal_id for s in n_scenarios],
+        }
+        return redirect(reverse("ports:vergleich", args=[project.internal_id], query=query))
 
-    base_scenario.data = comparison_data(base_scenario)
-    for i, scenario in enumerate(n_scenarios):
-        scenario.data = comparison_data(
-            scenario, color=COMPARISON_COLORS[i % len(COMPARISON_COLORS)]
+    # fixed color per technology scenario, so a scenario keeps its color across selections
+    colors = {
+        s.internal_id: COMPARISON_COLORS[i % len(COMPARISON_COLORS)]
+        for i, s in enumerate(tech_scenarios)
+    }
+
+    # TODO: pass the scenario's result_data once scenario_summary computes real values
+    base = ScenarioSummaryDisplay(base_scenario, scenario_summary(base_scenario, None))
+    rows = [
+        ScenarioSummaryDisplay(
+            scenario,
+            scenario_summary(scenario, None),
+            color=colors.get(scenario.internal_id, COMPARISON_FALLBACK_COLOR),
         )
-    mark_best_values([s.data for s in n_scenarios])
+        for scenario in n_scenarios
+    ]
+    ScenarioSummaryDisplay.mark_best_values(rows + [base])
 
-    context = dict(base_scenario=base_scenario, n_scenarios=n_scenarios, project=project)
+    # data for the Alpine scenario selection
+    scenario_selection = {
+        "all": [
+            {"id": str(s.internal_id), "name": s.name, "color": colors[s.internal_id]}
+            for s in tech_scenarios
+        ],
+        "selected": [str(s.internal_id) for s in n_scenarios],
+    }
 
+    context = dict(base=base, rows=rows, project=project, scenario_selection=scenario_selection)
     response = render(request, "ports/szenarienvergleich.html", context)
     return response
 
@@ -951,10 +1001,10 @@ def scenario_results(request, scenario_internal_id: UUID):
     for grid in electric_grids:
         if not has_authorization(grid, request.user, "view"):
             continue
-        summary = grid_summary(grid, result_data, electric_grid_internal_ids)
-        grids.append(summary)
+        single_grid_summary = grid_summary(grid, result_data, electric_grid_internal_ids)
+        grids.append(single_grid_summary)
 
-    grid_type_summary = merge_grid_summaries_and_add_percent(grids)
+    electric_grids_summary = merge_grid_summaries_and_add_percent(grids)
 
     timeindex = result_data.get(attribute="timeindex").value
     timeindex = [timezone.datetime.fromtimestamp(t).isoformat() for t in timeindex]
@@ -967,8 +1017,8 @@ def scenario_results(request, scenario_internal_id: UUID):
         "areas": areas,
         "grids": [asdict(g) for g in grids],
         "time": timeindex,
-        "generation": {"electricity": grid_type_summary.total_generation},
-        "total_peak_power": grid_type_summary.total_peak_power,
+        "generation": {"electricity": electric_grids_summary.total_generation},
+        "total_peak_power": electric_grids_summary.total_peak_power,
     }
     return render(request, template_name="ports/ergebnisse.html", context=context)
 

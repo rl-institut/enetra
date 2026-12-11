@@ -15,6 +15,8 @@ from django.db.models import TextChoices
 from django.utils import timezone
 
 from core.models import Task
+from ports.models import Load
+from ports.models import Solar
 from ports.models import publish_change
 from ports.util import resample as util_resample
 
@@ -266,8 +268,13 @@ def db_to_energysystem(
                 connected_bus: solph.Flow(variable_costs=EPS),
             },
             conversion_factors={
-                (connected_bus, grid_bus): int(grid.feed_in),
-                (grid_bus, connected_bus): 1,
+                (
+                    connected_bus,
+                    grid_bus,
+                ): 1,  # connected bus is the parent grid. parent grids can always feed power into their children
+                (grid_bus, connected_bus): int(
+                    grid.feed_in
+                ),  # child grid can only feed power into parent when explicitly allowed
             },
         )
         es.add(conn)
@@ -281,7 +288,12 @@ def db_to_energysystem(
             continue
         grid_bus = grid_busses[grid.id]
         source = solph.components.Source(
-            label=f"GC_{grid.internal_id}_source", outputs={grid_bus: solph.Flow()}
+            label=f"GC_{grid.internal_id}_source",
+            outputs={
+                grid_bus: solph.Flow(
+                    variable_costs=1,  # marginal cost to prefer non grid sources
+                )
+            },
         )
         es.add(source)
         flows[(source, grid_bus)] = (None, grid)
@@ -299,6 +311,7 @@ def db_to_energysystem(
 
     #  add load templates
     for load in scenario.load_set.select_related("timeseries", "area"):
+        load: Load
         bus = bus_or_report_err(load.carrier, load)
         if bus is None:
             continue
@@ -309,7 +322,7 @@ def db_to_energysystem(
             continue
 
         sink = solph.components.Sink(
-            label=load.internal_id,
+            label=f"load_{load.internal_id}",
             inputs={
                 bus: solph.flows.Flow(
                     nominal_capacity=1,
@@ -328,7 +341,7 @@ def db_to_energysystem(
         if bus_in is None or bus_out is None or efficiency is None:
             return
         converter = solph.components.Converter(
-            label=component.internal_id,
+            label=f"{component._meta.model_name}_{component.internal_id}",
             inputs={bus_in: solph.flows.Flow()},
             outputs={bus_out: solph.flows.Flow()},
             conversion_factors={bus_in: 1, bus_out: efficiency},
@@ -385,7 +398,7 @@ def db_to_energysystem(
         if not values_ok or bus_in is None or bus_heat is None or bus_el is None:
             continue
         converter = solph.components.Converter(
-            label=chp.internal_id,
+            label=f"chp_{chp.internal_id}",
             inputs={bus_in: solph.flows.Flow()},
             outputs={bus_heat: solph.flows.Flow(), bus_el: solph.flows.Flow()},
             conversion_factors={
@@ -400,6 +413,7 @@ def db_to_energysystem(
         flows[(converter, bus_el)] = (chp, bus_grids[bus_el])
 
     for pv in scenario.solar_set.select_related("profile", "area"):
+        pv: Solar
         # generates electricity: installed peak power (kW) * radiation / 1000 W/m² (STC)
         bus_out = bus_or_report_err(Grid.CarrierChoices.ELECTRICITY, pv)
         values_ok = values_or_err(pv, "power_kw")
@@ -409,19 +423,28 @@ def db_to_energysystem(
         if not values_ok or bus_out is None:
             continue
         try:
+            # NOTE: Unclear calculation for pv
+            # profile is in W_electric/m^2 with an assumed efficiency of ?
+            PROFILE_EFFICIENCY = 0.2  # -> 200 W peakPower at 1000 W/m^2 radiation
+            # fix is radiation in W/m^2
             fix = (
                 util_resample(pv.profile.timeseries, pv.profile.timestep, start, end, time_step)
                 / 1000
+                / PROFILE_EFFICIENCY
             )
         except (TypeError, ValueError) as e:
             report(pv, ModelErrorType.MISSING_PROFILE, profile=pv.profile, reason=str(e))
             continue
 
+        SOLAR_EFFICIENCY = (
+            pv.spec_power / 1000
+        )  # efficiency of transformation radiation -> electricty since spec_power is given for 1000 W/m^2 radiation
         source = solph.components.Source(
-            label=pv.internal_id,
+            label=f"solar_{pv.internal_id}",
             outputs={
                 bus_out: solph.Flow(
-                    nominal_capacity=pv.power_kw,
+                    # since fix is in kW/m^2 use factor of area -> power_kw/spec_power[kW/m^2] -> [m^2]
+                    nominal_capacity=pv.power_kw / (pv.spec_power / 1000) * SOLAR_EFFICIENCY,
                     fix=fix,
                 )
             },
@@ -439,7 +462,7 @@ def db_to_energysystem(
         if bus is None:
             continue
         gs = solph.components.GenericStorage(
-            label=storage.internal_id,
+            label=f"storage_{storage.internal_id}",
             nominal_capacity=storage.capacity_installed,
             balanced=True,  # SoC at beginning and end must be equal
             inflow_conversion_factor=storage.efficiency_store,

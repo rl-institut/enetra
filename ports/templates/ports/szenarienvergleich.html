@@ -13,7 +13,7 @@
       <div class="max-w-[1344px] mx-auto w-full flex flex-col gap-8">
 
         <!-- Back link -->
-        <a class="select-none flex items-center gap-2 w-fit text-slate-500 hover:text-slate-800 transition-colors duration-150" href="{% url 'core:project_overview' base_scenario.project.internal_id %}">
+        <a class="select-none flex items-center gap-2 w-fit text-slate-500 hover:text-slate-800 transition-colors duration-150" href="{% url 'core:project_overview' project.internal_id %}">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
           <span class="text-sm font-semibold">Zum Projekt</span>
         </a>
@@ -39,18 +39,12 @@
         </div>
 
         <!-- Scenarios selection -->
+        {{ scenario_selection|json_script:"scenario-selection" }}
         <div class="pb-8 border-b border-slate-300 self-stretch flex flex-col gap-2"
           x-data="{
             open: false,
-            allScenarios: [
-              { id: 1, name: 'Wasserstoff-Integration', color: '#3B82F6' },
-              { id: 2, name: 'PV-Integration',          color: '#4ADE80' },
-              { id: 3, name: 'Ziel 2035',               color: '#FBBF24' },
-              { id: 4, name: 'Ziel 2030',               color: '#F97316' },
-              { id: 5, name: 'Ziel 2040',               color: '#A855F7' },
-              { id: 6, name: 'Ziel 2045',               color: '#EC4899' },
-            ],
-            selected: [1, 2, 3, 4],
+            allScenarios: JSON.parse(document.getElementById('scenario-selection').textContent).all,
+            selected: JSON.parse(document.getElementById('scenario-selection').textContent).selected,
             get selectedScenarios() { return this.allScenarios.filter(s => this.selected.includes(s.id)); },
             get availableScenarios() { return this.allScenarios.filter(s => !this.selected.includes(s.id)); },
             add(id) { if (this.selected.length < 10) this.selected.push(id); this.open = false; },
@@ -157,53 +151,51 @@
                     <th scope="row" class="p-4 font-bold">
                       <div class="flex items-center gap-2">
                         {% if is_base %}
-                          <span>{{ scenario.name }}</span>
+                          <span>{{ row.scenario.name }}</span>
                           <span class="px-2 py-0.5 bg-slate-200 rounded text-xs uppercase">Basis</span>
                         {% else %}
-                          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ data.color }}"></span>
-                          <span>{{ scenario.name }}</span>
+                          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ row.color }}"></span>
+                          <span>{{ row.scenario.name }}</span>
                         {% endif %}
                       </div>
                     </th>
                     <td class="p-4">
                       <div class="flex items-center gap-2">
-                        {{ data.co2|floatformat:0|default:"—" }}
-                        {% if "co2" in data.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                        {{ row.summary.co2_annual|floatformat:0|default:"—" }}
+                        {% if "co2_annual" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
                       </div>
                     </td>
                     <td class="p-4">
                       <div class="flex items-center gap-2">
-                        {{ data.energy_cost|floatformat:0|default:"—" }}
-                        {% if "energy_cost" in data.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                        {{ row.summary.costs_energy_annual|floatformat:0|default:"—" }}
+                        {% if "costs_energy_annual" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
                       </div>
                     </td>
                     <td class="p-4">
                       <div class="flex items-center gap-2">
-                        {{ data.self_sufficiency|floatformat:0|default:"—" }}
-                        {% if "self_sufficiency" in data.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                        {{ row.summary.self_sufficiency|floatformat:0|default:"—" }}
+                        {% if "self_sufficiency" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
                       </div>
                     </td>
                     <td class="p-4">
                       <div class="flex items-center gap-2">
-                        {{ data.investment|floatformat:0|default:"—" }}
-                        {% if "investment" in data.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                        {{ row.costs_invest_thousands|floatformat:0|default:"—" }}
+                        {% if "costs_invest" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
                       </div>
                     </td>
                     <td class="p-4">
                       <div class="flex items-center gap-2">
-                        {{ data.target_date|date:"m.Y"|default:"—" }}
-                        {% if "target_date" in data.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                        {{ row.target_date|date:"m.Y"|default:"—" }}
+                        {% if "target_date" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
                       </div>
                     </td>
                   </tr>
                 {% endpartialdef %}
-                {% with scenario=base_scenario data=base_scenario.data is_base=True %}
+                {% with row=base is_base=True %}
                   {% partial table-row %}
                 {% endwith %}
-                {% for scenario in n_scenarios %}
-                  {% with data=scenario.data %}
-                    {% partial table-row %}
-                  {% endwith %}
+                {% for row in rows %}
+                  {% partial table-row %}
                 {% endfor %}
               </tbody>
             </table>
