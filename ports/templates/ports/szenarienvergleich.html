@@ -47,10 +47,31 @@
             selected: JSON.parse(document.getElementById('scenario-selection').textContent).selected,
             get selectedScenarios() { return this.allScenarios.filter(s => this.selected.includes(s.id)); },
             get availableScenarios() { return this.allScenarios.filter(s => !this.selected.includes(s.id)); },
-            add(id) { if (this.selected.length < 10) this.selected.push(id); this.open = false; },
-            remove(id) { this.selected = this.selected.filter(i => i !== id); },
+            add(id) {
+              this.open = false;
+              if (this.selected.length >= 10) return;
+              this.selected.push(id);
+              this.submit();
+            },
+            remove(id) {
+              this.selected = this.selected.filter(i => i !== id);
+              this.submit();
+            },
+            // wait for x-for to render the hidden inputs, then reload <main> via htmx
+            // not $refs: it resolves from the clicked button, which x-for has already removed
+            submit() { this.$nextTick(() => document.getElementById('scenario-form').requestSubmit()); },
             init() { this.$nextTick(() => lucide.createIcons()); this.$watch('selected', () => this.$nextTick(() => lucide.createIcons())); },
           }">
+          <form id="scenario-form" class="hidden"
+                hx-get="{% url 'ports:vergleich' project.internal_id %}"
+                hx-target="main"
+                hx-select="main"
+                hx-push-url="true">
+            <input type="hidden" name="base" value="{{ base.scenario.internal_id }}">
+            <template x-for="id in selected" :key="id">
+              <input type="hidden" name="scenario" :value="id">
+            </template>
+          </form>
           <div class="self-stretch flex items-center gap-2">
             <div class="text-slate-800 text-sm font-semibold">Szenarien zu vergleichen</div>
           </div>
@@ -62,7 +83,7 @@
               <div class="px-3 py-1 bg-white rounded outline outline-1 outline-offset-[-1px] outline-slate-300 flex justify-center items-center gap-2">
                 <div class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: s.color }"></div>
                 <div class="text-slate-800 text-sm font-medium" x-text="s.name"></div>
-                <button @click="remove(s.id)" class="cursor-pointer text-slate-400 hover:text-slate-700 transition-colors duration-150">
+                <button @click="remove(s.id)" x-show="selected.length > 1" class="cursor-pointer text-slate-400 hover:text-slate-700 transition-colors duration-150">
                   <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -295,13 +316,6 @@
     </main>
 
     <script>
-      const map = L.map('flaechen-map', { zoomControl: true }).setView([52.537, 13.335], 17);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: 'abcd',
-        maxZoom: 20
-      }).addTo(map);
-
       const polygonData = [
         { name: 'Freifläche 3', category: 'area',     variant: 'viewOnly', values: { 1: 1050, 2: 970, 3: 820, 4: 600 }, coords: [[52.53820911852274,13.336963750628302],[52.538392579685755,13.335657660186769],[52.53820021262153,13.335575663477437],[52.538013188278775,13.336887610826778],[52.53820911852274,13.336963750628302]] },
         { name: 'Freifläche 1', category: 'area',     variant: 'default',  values: { 1: 0,    2: 0,   3: 0,   4: 0   }, coords: [[52.536532,13.336697],[52.536789,13.334836],[52.536513,13.33473],[52.536222,13.336747],[52.536532,13.336697]] },
@@ -346,6 +360,7 @@
         });
       }
 
+      let map = null;
       const layers = [];
       let selected = null;
       let activeScenario = 2;
@@ -390,27 +405,49 @@
 
       document.addEventListener('flaechen-scenario-change', e => updateMapForScenario(e.detail));
 
-      polygonData.forEach(data => {
-        const style = valueToStyle(data.values[activeScenario], activeScenario);
-        const poly  = L.polygon(data.coords, style).addTo(map);
-        const defaultOpacity = data.variant === 'default' ? 1 : 0.6;
-        const label = L.marker(centroid(data.coords), {
-          icon: makeLabelIcon(data.name, defaultOpacity),
-          interactive: false,
-          zIndexOffset: 500,
+      // (re)build the map in the current #flaechen-map, e.g. after an htmx swap of <main>
+      function buildMap() {
+        if (map) map.remove();
+        layers.length = 0;
+        selected = null;
+        activeScenario = 2;  // matches the side panel's initial `active`
+
+        map = L.map('flaechen-map', { zoomControl: true }).setView([52.537, 13.335], 17);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+          subdomains: 'abcd',
+          maxZoom: 20
         }).addTo(map);
 
-        const entry = { poly, label, data, style };
-        layers.push(entry);
+        polygonData.forEach(data => {
+          const style = valueToStyle(data.values[activeScenario], activeScenario);
+          const poly  = L.polygon(data.coords, style).addTo(map);
+          const defaultOpacity = data.variant === 'default' ? 1 : 0.6;
+          const label = L.marker(centroid(data.coords), {
+            icon: makeLabelIcon(data.name, defaultOpacity),
+            interactive: false,
+            zIndexOffset: 500,
+          }).addTo(map);
 
-        if (data.variant === 'default') {
-          poly.on('click', ev => {
-            L.DomEvent.stopPropagation(ev);
-            selected && selected.poly === poly ? resetStyles() : selectPoly(entry);
-          });
-        }
+          const entry = { poly, label, data, style };
+          layers.push(entry);
+
+          if (data.variant === 'default') {
+            poly.on('click', ev => {
+              L.DomEvent.stopPropagation(ev);
+              selected && selected.poly === poly ? resetStyles() : selectPoly(entry);
+            });
+          }
+        });
+
+        map.on('click', resetStyles);
+      }
+
+      buildMap();
+      // the map container is replaced when htmx swaps <main>: rebuild in the new one
+      document.body.addEventListener('htmx:afterSettle', () => {
+        const container = document.getElementById('flaechen-map');
+        if (container && container !== map.getContainer()) buildMap();
       });
-
-      map.on('click', resetStyles);
     </script>
 {% endblock mainContent %}
