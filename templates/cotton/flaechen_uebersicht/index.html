@@ -47,11 +47,12 @@ NOTE: Should be refactor to use same interface as main map
   {{ areas|json_script:"areas" }}
 </div>
 
+<script src="{% static 'js/map_utils.js' %}"></script>
 <script src="{% static 'ports/results_map.js' %}"></script>
 
 <script>
   const areas = JSON.parse(document.getElementById('areas').textContent);
-  showResultsMap('{{ map_id }}', '{{ carto_api_token }}', areas);
+  showResultsMap('{{ map_id }}', '{{ CARTO_API_TOKEN }}', areas);
 /*
 (function(mapId, scenarioEvent, initialScenario) {
 

@@ -958,7 +958,12 @@ def scenario_comparison(request, project_internal_id: UUID):
         "selected": [str(s.internal_id) for s in n_scenarios],
     }
 
-    context = dict(base=base, rows=rows, project=project, scenario_selection=scenario_selection)
+    context = dict(
+        base=base,
+        rows=rows,
+        project=project,
+        scenario_selection=scenario_selection,
+    )
     response = render(request, "ports/szenarienvergleich.html", context)
     return response
 
@@ -1022,7 +1027,6 @@ def scenario_results(request, scenario_internal_id: UUID):
         "scenario": scenario,
         "project": scenario.project,
         "result": result,
-        "carto_api_token": settings.CARTO_API_TOKEN,
         "areas": areas,
         "root_grids": root_grids,
         "time": timeindex,

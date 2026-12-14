@@ -1,0 +1,94 @@
+// Shared helpers for the read-only Leaflet maps (results, scenario comparison).
+// Requires leaflet.js to be loaded first.
+
+const CARTO_TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+const CARTO_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>';
+
+/**
+ * Add the CARTO light basemap to a map.
+ * @param {L.Map} map
+ * @param {string} [cartoApiToken] appended as ?key=, omitted when empty
+ * @param {object} [options] extra L.tileLayer options (override the defaults)
+ * @returns {L.TileLayer}
+ */
+function addBaseTiles(map, cartoApiToken, options = {}) {
+    const url = cartoApiToken ? CARTO_TILE_URL + '?key=' + cartoApiToken : CARTO_TILE_URL;
+    return L.tileLayer(url, {
+        attribution: CARTO_ATTRIBUTION,
+        subdomains: 'abcd',
+        maxZoom: 20,
+        ...options,
+    }).addTo(map);
+}
+
+/**
+ * Convert a GeoJSON polygon ring ([lng, lat]) to Leaflet order ([lat, lng]).
+ * @param {number[][]} ring
+ * @returns {number[][]}
+ */
+function lngLatToLatLng(ring) {
+    return ring.map(([lng, lat]) => [lat, lng]);
+}
+
+/**
+ * Average of the polygon's vertices (closing vertex ignored). Good enough as label anchor.
+ * @param {number[][]} coords [lat, lng] pairs
+ * @returns {number[]}
+ */
+function centroid(coords) {
+    const pts = coords.filter((c, i) =>
+        !(i > 0 && c[0] === coords[0][0] && c[1] === coords[0][1])
+    );
+    return [
+        pts.reduce((s, c) => s + c[0], 0) / pts.length,
+        pts.reduce((s, c) => s + c[1], 0) / pts.length,
+    ];
+}
+
+function _escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/**
+ * Text label icon centered on its anchor, white outline for readability.
+ * @param {string} name plain text, gets escaped
+ * @param {number} [opacity=1]
+ * @returns {L.DivIcon}
+ */
+function makeLabelIcon(name, opacity = 1) {
+    const shadow = '-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff';
+    return L.divIcon({
+        html: `<span style="display:inline-block;font-family:'Inter',sans-serif;font-weight:500;font-size:14px;color:#000;text-shadow:${shadow};white-space:nowrap;transform:translate(-50%,-50%);opacity:${opacity}">${_escapeHtml(name)}</span>`,
+        className: 'map-label-icon',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+    });
+}
+
+/**
+ * Add a non-interactive text label at the centroid of a polygon.
+ * @param {L.Map|L.LayerGroup} target
+ * @param {number[][]} coords [lat, lng] pairs
+ * @param {string} name
+ * @param {number} [opacity=1]
+ * @returns {L.Marker}
+ */
+function addAreaLabel(target, coords, name, opacity = 1) {
+    return L.marker(centroid(coords), {
+        icon: makeLabelIcon(name, opacity),
+        interactive: false,
+        zIndexOffset: 500,
+    }).addTo(target);
+}
+
+/**
+ * Change the opacity of a label created with addAreaLabel.
+ * @param {L.Marker} label
+ * @param {number} opacity
+ */
+function setLabelOpacity(label, opacity) {
+    const span = label.getElement()?.querySelector('span');
+    if (span) span.style.opacity = opacity;
+}

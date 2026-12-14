@@ -6,6 +6,7 @@
 {% block extraHead %}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'js/map_utils.js' %}"></script>
 {% endblock extraHead %}
 
 {% block mainContent %}
@@ -340,26 +341,6 @@
         return { color: stroke, fillColor: fill, fillOpacity: 0.85, weight: 1.5 };
       }
 
-      function centroid(coords) {
-        const pts = coords.filter((c, i) =>
-          !(i > 0 && c[0] === coords[0][0] && c[1] === coords[0][1])
-        );
-        return [
-          pts.reduce((s, c) => s + c[0], 0) / pts.length,
-          pts.reduce((s, c) => s + c[1], 0) / pts.length,
-        ];
-      }
-
-      function makeLabelIcon(name, opacity) {
-        const shadow = '-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff';
-        return L.divIcon({
-          html: `<span style="display:inline-block;font-family:'Inter',sans-serif;font-weight:500;font-size:14px;color:#000;text-shadow:${shadow};white-space:nowrap;transform:translate(-50%,-50%);opacity:${opacity}">${name}</span>`,
-          className: 'map-label-icon',
-          iconSize: [0, 0],
-          iconAnchor: [0, 0],
-        });
-      }
-
       let map = null;
       const layers = [];
       let selected = null;
@@ -369,24 +350,22 @@
         selected = null;
         layers.forEach(entry => {
           entry.poly.setStyle(entry.style);
-          const opacity = entry.data.variant === 'default' ? 1 : 0.6;
-          entry.label.getElement().querySelector('span').style.opacity = opacity;
+          setLabelOpacity(entry.label, entry.data.variant === 'default' ? 1 : 0.6);
         });
       }
 
       function selectPoly(target) {
         selected = target;
         layers.forEach(entry => {
-          const span = entry.label.getElement().querySelector('span');
           if (entry.poly === target.poly) {
             entry.poly.setStyle({ ...entry.style, color: '#5B21B6', weight: 4 });
-            span.style.opacity = 1;
+            setLabelOpacity(entry.label, 1);
           } else if (entry.data.variant === 'default') {
             entry.poly.setStyle({ ...entry.style, fillOpacity: 0.6 });
-            span.style.opacity = 0.6;
+            setLabelOpacity(entry.label, 0.6);
           } else {
             entry.poly.setStyle({ ...entry.style, fillOpacity: 0.4 });
-            span.style.opacity = 0.4;
+            setLabelOpacity(entry.label, 0.4);
           }
         });
       }
@@ -398,8 +377,7 @@
           const newStyle = valueToStyle(entry.data.values[scenarioId], scenarioId);
           entry.style = newStyle;
           entry.poly.setStyle(newStyle);
-          const opacity = entry.data.variant === 'default' ? 1 : 0.6;
-          entry.label.getElement().querySelector('span').style.opacity = opacity;
+          setLabelOpacity(entry.label, entry.data.variant === 'default' ? 1 : 0.6);
         });
       }
 
@@ -413,21 +391,12 @@
         activeScenario = 2;  // matches the side panel's initial `active`
 
         map = L.map('flaechen-map', { zoomControl: true }).setView([52.537, 13.335], 17);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
-          subdomains: 'abcd',
-          maxZoom: 20
-        }).addTo(map);
+        addBaseTiles(map, '{{ CARTO_API_TOKEN|escapejs }}');
 
         polygonData.forEach(data => {
           const style = valueToStyle(data.values[activeScenario], activeScenario);
           const poly  = L.polygon(data.coords, style).addTo(map);
-          const defaultOpacity = data.variant === 'default' ? 1 : 0.6;
-          const label = L.marker(centroid(data.coords), {
-            icon: makeLabelIcon(data.name, defaultOpacity),
-            interactive: false,
-            zIndexOffset: 500,
-          }).addTo(map);
+          const label = addAreaLabel(map, data.coords, data.name, data.variant === 'default' ? 1 : 0.6);
 
           const entry = { poly, label, data, style };
           layers.push(entry);
