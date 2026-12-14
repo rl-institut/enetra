@@ -115,3 +115,24 @@ const AREA_METRICS = Object.freeze({
 function formatMWh(kwh) {
     return (kwh / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 }
+
+/**
+ * Clone the first element of a <template>.
+ * @param {HTMLTemplateElement|string} template element or id
+ * @returns {HTMLElement|null}
+ */
+function cloneTemplate(template) {
+    const tpl = typeof template === 'string' ? document.getElementById(template) : template;
+    return tpl?.content.firstElementChild?.cloneNode(true) ?? null;
+}
+
+/**
+ * Set the text of all [data-field=<key>] elements inside root (textContent, so no escaping needed).
+ * @param {Element} root
+ * @param {Object<string, string>} fields
+ */
+function setFields(root, fields) {
+    for (const [key, text] of Object.entries(fields)) {
+        root.querySelectorAll(`[data-field="${key}"]`).forEach(el => { el.textContent = text; });
+    }
+}

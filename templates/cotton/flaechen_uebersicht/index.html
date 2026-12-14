@@ -43,6 +43,14 @@ The slot is rendered as side panel next to the map.
     {{ slot }}
   </div>
   {{ area_map|json_script:"area-map-data" }}
+  {% for feature in area_map.features.features %}
+    {% if feature.properties.components %}
+      <template data-feature-popup="{{ feature.id }}">
+        <c-area-map.components-popup :components="feature.properties.components" />
+      </template>
+    {% endif %}
+  {% endfor %}
+  <c-area-map.legend id="area-map-legend" />
 </div>
 
 <script src="{% static 'js/map_utils.js' %}"></script>

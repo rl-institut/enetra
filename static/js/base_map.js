@@ -6,7 +6,8 @@
 //     cartoApiToken,
 //     style:   (feature, state) => ({...}),   // Leaflet path options. state: {selected, dimmed}
 //     tooltip: (feature) => html | null,      // shown on hover
-//     popup:   (feature) => html | null,      // shown on click
+//     popup:   (feature) => html | Node | null,  // shown on click
+//     legendTemplate: 'area-map-legend',        // id of a <c-area-map.legend> template
 //   });
 //   map.setFeatures(featureCollection);       // GeoJSON polygons, feature.id must be set
 //   map.restyle();                            // re-evaluate style/tooltip/popup, e.g. after a metric change
@@ -32,6 +33,7 @@ class BaseMap {
             labelOpacity: () => 1,
             selectable: true,
             fallbackView: { center: [52.537, 13.335], zoom: 15 },
+            legendTemplate: null,
             ...options,
         };
         this.entries = new Map();  // feature id -> {id, feature, poly, label}
@@ -62,6 +64,9 @@ class BaseMap {
             if (text) entry.label = addAreaLabel(this.labels, coords, text);
             entry.poly.on('click', ev => {
                 L.DomEvent.stopPropagation(ev);
+                // the map click (which closes popups) is suppressed; close it here. An own popup
+                // of this feature opens afterwards, its handler is registered after this one
+                this.map.closePopup();
                 this._dispatch('map:feature-click', { id: entry.id, feature });
                 if (this.options.selectable) this.select(this.selectedId === entry.id ? null : entry.id);
             });
@@ -116,22 +121,29 @@ class BaseMap {
 
     /**
      * Show a legend in the bottom right corner, null to remove it.
+     * Rendered from the `legendTemplate` option (see templates/cotton/area_map/legend.html).
      * @param {{title: string, items: {color: string, label: string}[]} | null} legend
      */
     setLegend(legend) {
         this._legend?.remove();
         this._legend = null;
         if (!legend?.items?.length) return;
+        const el = cloneTemplate(this.options.legendTemplate);
+        if (!el) {
+            console.warn('BaseMap: legendTemplate not found:', this.options.legendTemplate);
+            return;
+        }
+        setFields(el, { title: legend.title ?? '' });
+        const itemTemplate = el.querySelector('template[data-item-template]');
+        const itemsContainer = el.querySelector('[data-items]');
+        for (const item of legend.items) {
+            const row = cloneTemplate(itemTemplate);
+            setFields(row, { label: item.label });
+            row.querySelector('[data-field="swatch"]').style.backgroundColor = item.color;
+            itemsContainer.append(row);
+        }
         const control = L.control({ position: 'bottomright' });
-        control.onAdd = () => {
-            const div = L.DomUtil.create('div');
-            div.style.cssText = 'background:#fff;padding:8px 10px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2);font:12px Inter,sans-serif;color:#334155;line-height:1.6';
-            const rows = legend.items.map(item =>
-                `<div style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:2px;background:${item.color};border:1px solid rgba(0,0,0,.15)"></span>${escapeHtml(item.label)}</div>`
-            ).join('');
-            div.innerHTML = (legend.title ? `<div style="font-weight:600;margin-bottom:2px">${escapeHtml(legend.title)}</div>` : '') + rows;
-            return div;
-        };
+        control.onAdd = () => el;
         this._legend = control.addTo(this.map);
     }
 

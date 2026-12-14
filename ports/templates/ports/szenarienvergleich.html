@@ -232,6 +232,7 @@
 
         <!-- Flächenübersicht -->
         {{ area_map|json_script:"area-map-data" }}
+        <c-area-map.legend id="area-map-legend" />
         <div class="bg-white rounded-lg shadow-[0px_1px_2px_rgba(0,0,0,0.10)] outline outline-1 outline-offset-[-1px] outline-slate-200"
           x-data="{
             data: JSON.parse(document.getElementById('area-map-data').textContent),
@@ -352,6 +353,7 @@
 
         const map = new BaseMap(el, {
           cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
+          legendTemplate: 'area-map-legend',
           style: feature => isPresent(feature) ? scale.style(value(feature)) : ABSENT_AREA_STYLE,
           labelOpacity: feature => isPresent(feature) ? 1 : 0.5,
           tooltip: feature => {

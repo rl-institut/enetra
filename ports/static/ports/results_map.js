@@ -1,16 +1,9 @@
 // Requires static/js/map_utils.js, static/js/choropleth.js, static/js/base_map.js
 
-function componentsPopup(components) {
-    if (!components || Object.keys(components).length === 0) return null;
-    let html = '<div>';
-    for (const [category, items] of Object.entries(components)) {
-        html += `<b>${escapeHtml(category)}</b><ul>`;
-        for (const component of items) {
-            html += `<li>${escapeHtml(component.name)}</li>`;
-        }
-        html += '</ul>';
-    }
-    return html + '</div>';
+/** Server rendered popup of a feature, see <c-area-map.components-popup> */
+function featurePopup(feature) {
+    const tpl = document.querySelector(`template[data-feature-popup="${CSS.escape(feature.id)}"]`);
+    return tpl ? cloneTemplate(tpl) : null;
 }
 
 function formatAreaValue(value) {
@@ -35,7 +28,8 @@ function showResultsMap(containerId, areaMap, cartoApiToken) {
         cartoApiToken,
         style: feature => scale.style(value(feature)),
         tooltip: feature => `<b>${escapeHtml(feature.properties.name)}</b><br>${AREA_METRICS[metric].label}: ${formatAreaValue(value(feature))}`,
-        popup: feature => componentsPopup(feature.properties.components),
+        popup: featurePopup,
+        legendTemplate: 'area-map-legend',
     });
 
     function updateScale() {
