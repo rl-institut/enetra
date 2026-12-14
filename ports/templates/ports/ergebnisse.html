@@ -115,32 +115,35 @@
                     <i data-lucide="ellipsis" class="w-5 h-5"></i>
                   </button>
                   <div x-show="open" @click.outside="open=false" class="absolute right-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-10 py-1 w-48">
-                    <button
-                        @click="open=false; updatePeakPower($event)"
-                        data-value="{{ total_peak_power }}"
-                        class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
-                      Insgesamt
-                    </button>
-                    {% for grid in grids %}
-                      {% if grid.is_root %}
-                        <button
-                            @click="open=false; updatePeakPower($event)"
-                            data-value="{{ grid.peak_power }}"
-                            class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
-                          {{ grid.name }}
-                        </button>
-                      {% endif %}
+                    {% for carrier, summary in grid_type_summaries.items %}
+                      <span class="select-none block px-4 pt-2 pb-1 text-xs text-slate-500 uppercase tracking-wider">{{ carrier.label }}</span>
+                      <button
+                          @click="open=false; updatePeakPower($event)"
+                          data-value="{{ summary.total_peak_power|floatformat:0 }}"
+                          class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
+                        {{ carrier.label }} insgesamt
+                      </button>
+                      {% for grid in summary.grids %}
+                        {% if grid.is_root %}
+                          <button
+                              @click="open=false; updatePeakPower($event)"
+                              data-value="{{ grid.peak_power|floatformat:0 }}"
+                              class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
+                            {{ grid.name }}
+                          </button>
+                        {% endif %}
+                      {% endfor %}
                     {% endfor %}
                   </div>
                 </div>
               </div>
               <div class="flex flex-col gap-1">
                 <p class="font-bold text-slate-800 leading-none">
-                  <span id="val-peak-power" class="text-[32px] leading-normal">{{ total_peak_power }}</span>
+                  <span id="val-peak-power" class="text-[32px] leading-normal">{{ grid_type_summaries.electricity.total_peak_power|default:0|floatformat:0 }}</span>
                   <span class="text-sm font-normal leading-normal ml-auto">kW</span>
                 </p>
                 <div class="flex items-center gap-2">
-                  <span id="lbl-peak-power" class="text-[13px] font-bold text-slate-500">Insgesamt</span>
+                  <span id="lbl-peak-power" class="text-[13px] font-bold text-slate-500">Strom insgesamt</span>
                 </div>
               </div>
             </div>
@@ -309,29 +312,29 @@
             <!-- Side panel -->
             <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-6 rounded-br-lg" x-data="{ details: true }">
 
-              <!-- Total -->
-              <div class="flex flex-col gap-2">
-                <span class="select-none text-sm font-semibold text-slate-800">Gesamtstromerzeugung</span>
-                <div class="flex items-baseline gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-cyan-500 shrink-0 self-center"></span>
-                  <span class="text-[20px] font-semibold text-slate-800 leading-normal">{{ generation.electricity }}</span>
-                  <span class="text-sm font-normal text-slate-500">kWh</span>
-                </div>
-              </div>
+              {% if grid_type_summaries %}
+              <!-- Details toggle -->
+              <button @click="details = !details" class="select-none flex items-center justify-end gap-1.5 text-slate-500 hover:text-slate-800 transition-colors duration-150 cursor-pointer w-full">
+                <span class="text-sm">Details</span>
+                <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-150" :class="details ? '' : 'rotate-180'"></i>
+              </button>
+              {% endif %}
 
-              {% if grids %}
-              <!-- Location breakdown -->
+              {% for carrier, summary in grid_type_summaries.items %}
               <div class="flex flex-col gap-4">
+                <!-- Total -->
+                <div class="flex flex-col gap-2">
+                  <span class="select-none text-sm font-semibold text-slate-800">Gesamterzeugung {{ carrier.label }}</span>
+                  <div class="flex items-baseline gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-cyan-500 shrink-0 self-center"></span>
+                    <span class="text-[20px] font-semibold text-slate-800 leading-normal">{{ summary.total_generation }}</span>
+                    <span class="text-sm font-normal text-slate-500">kWh</span>
+                  </div>
+                </div>
 
-                <!-- Details toggle -->
-                <button @click="details = !details" class="select-none flex items-center justify-end gap-1.5 text-slate-500 hover:text-slate-800 transition-colors duration-150 cursor-pointer w-full">
-                  <span class="text-sm">Details</span>
-                  <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-150" :class="details ? '' : 'rotate-180'"></i>
-                </button>
-
+                <!-- Location breakdown -->
                 <div x-show="details" class="flex flex-col gap-3">
-
-                  {% for grid in grids %}
+                  {% for grid in summary.grids %}
                     <div class="flex flex-col gap-1.5">
                       <div class="flex items-center justify-between">
                         <span class="text-sm text-slate-800">{{ grid.name }}
@@ -348,7 +351,9 @@
                   {% endfor %}
                 </div>
               </div>
-              {% endif %}
+              {% empty %}
+              <span class="select-none text-sm text-slate-500">Keine Netze vorhanden.</span>
+              {% endfor %}
             </div>
         </c-flaechen-uebersicht.index>
 
@@ -380,7 +385,7 @@
         </div>
         {% endif %}
 
-        {% if grids %}
+        {% if root_grids %}
         <!-- Plot GC power -->
         <div id="gc-plots" class="bg-white rounded-lg shadow-[0px_1px_2px_rgba(0,0,0,0.10)] outline outline-1 outline-offset-[-1px] outline-slate-200 flex flex-col">
           <!-- Card header -->
@@ -404,7 +409,7 @@
       </nav>
     </footer>
 
-    {{ grids|json_script:"grids" }}
+    {{ root_grids|json_script:"grids" }}
     {{ time|json_script:"time" }}
 
     <script>

@@ -56,6 +56,7 @@ from guardian.utils import clean_orphan_obj_perms
 from core.models import Invite
 from core.views import ensure_project_rights
 from ports.models import update_scenario_post_save
+from ports.results import GridTypeSummary
 from ports.results import ScenarioSummary
 from ports.results import SingleGridSummary
 from ports.results import grid_summary
@@ -994,17 +995,25 @@ def scenario_results(request, scenario_internal_id: UUID):
         for area in scenario.area_set.filter(geom__isnull=False)
         if has_authorization(area, request.user, "view")
     ]
-    # gather electricity generation
-    electric_grids = scenario.grid_set.filter(carrier=Grid.CarrierChoices.ELECTRICITY)
-    electric_grid_internal_ids = electric_grids.values("internal_id")
-    grids: list[SingleGridSummary] = list()  # TODO: add other grids
-    for grid in electric_grids:
-        if not has_authorization(grid, request.user, "view"):
-            continue
-        single_grid_summary = grid_summary(grid, result_data, electric_grid_internal_ids)
-        grids.append(single_grid_summary)
+    grid_type_summaries: dict[str, GridTypeSummary] = dict()
+    for grid_type in Grid.CarrierChoices:
+        grids_of_type = scenario.grid_set.filter(carrier=grid_type)
+        grid_internal_ids = grids_of_type.values("internal_id")
+        grids: list[SingleGridSummary] = list()
+        for grid in grids_of_type:
+            if not has_authorization(grid, request.user, "view"):
+                continue
+            single_grid_summary = grid_summary(grid, result_data, grid_internal_ids)
+            # None for stale result data
+            if single_grid_summary is not None:
+                grids.append(single_grid_summary)
+        if grids:
+            grid_type_summaries[grid_type] = merge_grid_summaries_and_add_percent(grids)
 
-    electric_grids_summary = merge_grid_summaries_and_add_percent(grids)
+    # root grids of all carriers for the grid connection chart
+    root_grids = [
+        asdict(g) for summary in grid_type_summaries.values() for g in summary.grids if g.is_root
+    ]
 
     timeindex = result_data.get(attribute="timeindex").value
     timeindex = [timezone.datetime.fromtimestamp(t).isoformat() for t in timeindex]
@@ -1015,10 +1024,9 @@ def scenario_results(request, scenario_internal_id: UUID):
         "result": result,
         "carto_api_token": settings.CARTO_API_TOKEN,
         "areas": areas,
-        "grids": [asdict(g) for g in grids],
+        "root_grids": root_grids,
         "time": timeindex,
-        "generation": {"electricity": electric_grids_summary.total_generation},
-        "total_peak_power": electric_grids_summary.total_peak_power,
+        "grid_type_summaries": grid_type_summaries,
     }
     return render(request, template_name="ports/ergebnisse.html", context=context)
 
