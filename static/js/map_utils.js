@@ -31,18 +31,14 @@ function lngLatToLatLng(ring) {
 }
 
 /**
- * Average of the polygon's vertices (closing vertex ignored). Good enough as label anchor.
- * @param {number[][]} coords [lat, lng] pairs
- * @returns {number[]}
+ * Area-weighted center of a polygon, the same as Leaflet's polygon.getCenter(), but without
+ * needing a map view (EPSG:3857, Leaflet's default CRS).
+ * @param {number[][]} coords [lat, lng] pairs of the outer ring
+ * @returns {number[]} [lat, lng]
  */
 function centroid(coords) {
-    const pts = coords.filter((c, i) =>
-        !(i > 0 && c[0] === coords[0][0] && c[1] === coords[0][1])
-    );
-    return [
-        pts.reduce((s, c) => s + c[0], 0) / pts.length,
-        pts.reduce((s, c) => s + c[1], 0) / pts.length,
-    ];
+    const center = L.PolyUtil.polygonCenter(coords, L.CRS.EPSG3857);
+    return [center.lat, center.lng];
 }
 
 /**

@@ -1,7 +1,7 @@
 {% load core_extras %}
 
 {% comment %}
-the map container needs leaflet.js leaflet.css leaflet.draw and the interface to interact with the page via events
+the map container needs leaflet.js, leaflet.css, leaflet-geoman, turf and map-events-interface.js (see ports/imports_app.html)
 {% endcomment %}
 <div class="w-full h-full relative isolate min-h-[400px] ">
   <div id='mapElement' class="w-full h-full"></div>
@@ -19,21 +19,16 @@ the map container needs leaflet.js leaflet.css leaflet.draw and the interface to
 </div>
 {% load static %}
 
-<script src='{% static "js/create_map.js" %}'></script>
+<script src='{% static "js/map_utils.js" %}'></script>
+<script src='{% static "js/base_map.js" %}'></script>
+<script src='{% static "js/editor_features.js" %}'></script>
+<script src='{% static "js/editor_map.js" %}'></script>
 <script>
-  const myMap = new MyMap('#mapElement', {
-    referrerPolicy: "strict-origin-when-cross-origin",
-    carto_api_token: '{{CARTO_API_TOKEN}}',
-    getMaxZoom: getMaxZoom,
-    getMinZoom: getMinZoom,
-    getZoom: () => 16,
-    getBounds: getBounds,
-    getCenter: getCenter,
-    getLayerNames: getLayerNames,
-    getEditLayerName: getEditLayerName,
-    getGeoJsons: getGeoJsons,
-    getPopUps: getPopUps,
-    getMarkers: getMarkers,
+  // global: used by map-events-interface.js and the templates (e.g. myMap.fitToElements())
+  const myMap = new EditorMap('mapElement', {
+    cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
+    domContainer: 'geom_forms_container',
+    tileOptions: { referrerPolicy: 'strict-origin-when-cross-origin' },
   });
-  myMap.drawElements()
+  myMap.drawElements();
 </script>

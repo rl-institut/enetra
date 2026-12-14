@@ -1,6 +1,5 @@
 // This takes care of handling events send by the map and passing it to the appropriate html elements
-// It is a seperate file from the map-interface-enetra, so it can be deferred until after the map is loaded
-// map-interface-enetra hydrates the map with data, and therefore needs to be loaded before the leaflet/draw map
+// It is deferred until after the map (EditorMap in static/js/editor_map.js, global `myMap`) is created.
 //
 
 
