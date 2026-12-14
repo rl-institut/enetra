@@ -45,7 +45,12 @@ function centroid(coords) {
     ];
 }
 
-function _escapeHtml(text) {
+/**
+ * Escape text for use in HTML strings (popups, tooltips, div icons).
+ * @param {string} text
+ * @returns {string}
+ */
+function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
@@ -60,7 +65,7 @@ function _escapeHtml(text) {
 function makeLabelIcon(name, opacity = 1) {
     const shadow = '-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff';
     return L.divIcon({
-        html: `<span style="display:inline-block;font-family:'Inter',sans-serif;font-weight:500;font-size:14px;color:#000;text-shadow:${shadow};white-space:nowrap;transform:translate(-50%,-50%);opacity:${opacity}">${_escapeHtml(name)}</span>`,
+        html: `<span style="display:inline-block;font-family:'Inter',sans-serif;font-weight:500;font-size:14px;color:#000;text-shadow:${shadow};white-space:nowrap;transform:translate(-50%,-50%);opacity:${opacity}">${escapeHtml(name)}</span>`,
         className: 'map-label-icon',
         iconSize: [0, 0],
         iconAnchor: [0, 0],

@@ -59,6 +59,8 @@ from ports.models import update_scenario_post_save
 from ports.results import GridTypeSummary
 from ports.results import ScenarioSummary
 from ports.results import SingleGridSummary
+from ports.results import area_generation
+from ports.results import areas_feature_collection
 from ports.results import grid_summary
 from ports.results import merge_grid_summaries_and_add_percent
 from ports.results import scenario_summary
@@ -958,11 +960,45 @@ def scenario_comparison(request, project_internal_id: UUID):
         "selected": [str(s.internal_id) for s in n_scenarios],
     }
 
+    # data for the Flächenübersicht map: areas of all compared scenarios and their metrics
+    map_scenarios = [base] + rows
+    map_areas = {
+        display.scenario.internal_id: [
+            area
+            for area in display.scenario.area_set.filter(geom__isnull=False)
+            # TODO: authorization for display area?
+            if has_authorization(area, request.user, "view")
+        ]
+        for display in map_scenarios
+    }
+    area_map = {
+        "features": areas_feature_collection(
+            area for areas in map_areas.values() for area in areas
+        ),
+        "scenarios": [
+            {
+                "id": str(display.scenario.internal_id),
+                "name": display.scenario.name,
+                "color": display.color or COMPARISON_FALLBACK_COLOR,
+                "is_base": display is base,
+                # area internal_ids of this scenario. Others are shown greyed out
+                "areas": [
+                    str(area.internal_id) for area in map_areas[display.scenario.internal_id]
+                ],
+                "metrics": area_generation(
+                    display.scenario, map_areas[display.scenario.internal_id]
+                ),
+            }
+            for display in map_scenarios
+        ],
+    }
+
     context = dict(
         base=base,
         rows=rows,
         project=project,
         scenario_selection=scenario_selection,
+        area_map=area_map,
     )
     response = render(request, "ports/szenarienvergleich.html", context)
     return response

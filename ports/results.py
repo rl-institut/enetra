@@ -1,13 +1,20 @@
 """Result data generation shared in the result view as well as in the comparison view"""
 
+import json
 import random
+from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import QuerySet
 
+from ports.models import Area
+from ports.models import ElectricComponent
 from ports.models import Grid
 from ports.models import ResultData
 from ports.models import Scenario
+from ports.models import Storage
 
 
 @dataclass
@@ -147,3 +154,77 @@ def merge_grid_summaries_and_add_percent(
     return GridTypeSummary(
         grids=grids, total_generation=total_generation, total_peak_power=total_peak_power
     )
+
+
+AREA_METRIC_CARRIERS: dict[str, Grid.CarrierChoices] = {
+    "electricity_generation": Grid.CarrierChoices.ELECTRICITY,
+    "heat_generation": Grid.CarrierChoices.HEAT,
+}
+"""Area metric name -> carrier of the grids the generated energy flows into"""
+
+
+def areas_feature_collection(areas: Iterable[Area]) -> dict:
+    """GeoJSON FeatureCollection of areas with a geometry, for the read-only maps.
+
+    Areas are identified by `internal_id`, which is stable across scenarios. When the same
+    area occurs several times (e.g. areas of multiple scenarios), the first occurrence wins.
+    """
+    features = {}
+    for area in areas:
+        key = str(area.internal_id)
+        if area.geom is None or key in features:
+            continue
+        features[key] = {
+            "type": "Feature",
+            "id": key,
+            "geometry": json.loads(area.geom.json),
+            "properties": {
+                "internal_id": key,
+                "name": area.name,
+                "usage": area.usage,
+                "usage_label": area.get_usage_display(),
+            },
+        }
+    return {"type": "FeatureCollection", "features": list(features.values())}
+
+
+def area_generation(scenario: Scenario, areas: Iterable[Area]) -> dict[str, dict[str, float]]:
+    """Generated energy per area in kWh, as {metric: {area internal_id: value}}.
+
+    The generation of an area is the sum of all flows from its components into the grids of
+    the metric's carrier (see AREA_METRIC_CARRIERS), assuming hourly timesteps like
+    `grid_summary`. Returns empty dicts per metric if the scenario has no result.
+    """
+    metrics: dict[str, dict[str, float]] = {metric: {} for metric in AREA_METRIC_CARRIERS}
+    try:
+        result = scenario.result
+    except ObjectDoesNotExist:
+        return metrics
+    areas = list(areas)
+
+    # component internal_id -> area internal_id, for all component types placed on an area
+    component_area = {}
+    for relation in Area._meta.related_objects:
+        if not issubclass(relation.related_model, ElectricComponent | Storage):
+            continue
+        fk_name = relation.field.name
+        component_area.update(
+            relation.related_model.objects.filter(**{f"{fk_name}__in": areas}).values_list(
+                "internal_id", f"{fk_name}__internal_id"
+            )
+        )
+    if not component_area:
+        return metrics
+
+    # Sum up all flows from components into a grid
+    for metric, carrier in AREA_METRIC_CARRIERS.items():
+        grid_ids = scenario.grid_set.filter(carrier=carrier).values("internal_id")
+        # value is an iterable of values -> use sum(value)
+        flows = result.resultdata_set.filter(
+            attribute="flow", from_node__in=component_area.keys(), to_node__in=grid_ids
+        ).values_list("from_node", "value")
+        totals = defaultdict(float)
+        for component_id, value in flows:
+            totals[str(component_area[component_id])] += sum(value)
+        metrics[metric] = {area_id: round(total) for area_id, total in totals.items()}
+    return metrics
