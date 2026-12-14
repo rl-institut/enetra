@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="{% static 'js/map_utils.js' %}"></script>
+    <script src="{% static 'js/choropleth.js' %}"></script>
+    <script src="{% static 'js/base_map.js' %}"></script>
 {% endblock extraHead %}
 
 {% block mainContent %}
@@ -233,7 +235,7 @@
         <div class="bg-white rounded-lg shadow-[0px_1px_2px_rgba(0,0,0,0.10)] outline outline-1 outline-offset-[-1px] outline-slate-200"
           x-data="{
             data: JSON.parse(document.getElementById('area-map-data').textContent),
-            metrics: { electricity_generation: 'Stromerzeugung', heat_generation: 'Wärmeerzeugung' },
+            metrics: AREA_METRICS,
             metric: 'electricity_generation',
             active: null,
             metricOpen: false,
@@ -255,12 +257,12 @@
               <!-- Metric dropdown -->
               <div class="relative">
                 <button @click="metricOpen = !metricOpen" class="select-none h-10 bg-white hover:bg-slate-50 transition-colors duration-150 px-4 py-3 rounded-[3px] outline outline-1 outline-offset-[-1px] outline-slate-300 flex items-center gap-2 cursor-pointer">
-                  <span class="text-sm text-slate-800" x-text="metrics[metric]"></span>
+                  <span class="text-sm text-slate-800" x-text="metrics[metric].label"></span>
                   <i data-lucide="chevron-down" class="w-4 h-4 text-slate-800"></i>
                 </button>
                 <div x-show="metricOpen" @click.outside="metricOpen = false" class="absolute left-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-[1002] min-w-full py-1">
-                  <template x-for="(label, key) in metrics" :key="key">
-                    <button @click="metric = key; metricOpen = false" x-text="label" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150"></button>
+                  <template x-for="(m, key) in metrics" :key="key">
+                    <button @click="metric = key; metricOpen = false" x-text="m.label" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150"></button>
                   </template>
                 </div>
               </div>
@@ -288,7 +290,7 @@
 
             <!-- Side panel -->
             <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-4 rounded-br-lg">
-              <span class="select-none text-sm font-semibold text-slate-800" x-text="'Gesamte ' + metrics[metric]"></span>
+              <span class="select-none text-sm font-semibold text-slate-800" x-text="'Gesamte ' + metrics[metric].label"></span>
               <div class="flex flex-col gap-4">
                 <template x-for="s in data.scenarios" :key="s.id">
                   <div class="flex items-center gap-4 cursor-pointer" @click="active = s.id">
@@ -315,6 +317,7 @@
                         </span>
                       </div>
                       <div class="relative h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                      <!-- Bar plot of Scenario Metric vs maxTotal of all scenarios -->
                         <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-150"
                           :style="{ backgroundColor: s.color, width: (maxTotal > 0 ? total(s) * 100 / maxTotal : 0) + '%' }"></div>
                       </div>
@@ -335,126 +338,50 @@
         return data.scenarios.find(s => !s.is_base) ?? data.scenarios[0];
       }
 
-      function formatMWh(kwh) {
-        return (kwh / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 });
-      }
+      // areas which do not exist in the active scenario
+      const ABSENT_AREA_STYLE = { color: '#CBD5E1', weight: 1, fillColor: '#F1F5F9', fillOpacity: 0.3, dashArray: '4,4' };
 
-      (function () {
-        const NO_VALUE_STYLE = { color: '#CBD5E1', fillColor: '#E2E8F0', fillOpacity: 0.6, weight: 1 };
-        // areas which do not exist in the active scenario
-        const ABSENT_STYLE = { color: '#CBD5E1', fillColor: '#F1F5F9', fillOpacity: 0.3, weight: 1, dashArray: '4,4' };
+      mountMap('flaechen-map', el => {
+        const data = JSON.parse(document.getElementById('area-map-data').textContent);
+        let active = defaultAreaMapScenario(data) ?? null;
+        let metric = 'electricity_generation';  // matches the side panel's initial metric
+        let scale = null;
 
-        let map = null;
-        let data = null;
-        const layers = [];  // {poly, label, feature, style}
-        let selected = null;
-        let activeScenario = null;
-        let metric = 'electricity_generation';
+        const isPresent = feature => active?.areas.includes(feature.id) ?? false;
+        const value = feature => active?.metrics[metric]?.[feature.id];
 
-        function scenarioValues() {
-          return activeScenario?.metrics[metric] ?? {};
-        }
+        const map = new BaseMap(el, {
+          cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
+          style: feature => isPresent(feature) ? scale.style(value(feature)) : ABSENT_AREA_STYLE,
+          labelOpacity: feature => isPresent(feature) ? 1 : 0.5,
+          tooltip: feature => {
+            const name = `<b>${escapeHtml(feature.properties.name)}</b>`;
+            if (!isPresent(feature)) return `${name}<br>nicht in diesem Szenario`;
+            const v = value(feature);
+            return `${name}<br>${AREA_METRICS[metric].label}: ${v === undefined ? 'keine Daten' : formatMWh(v) + ' MWh'}`;
+          },
+        });
 
-        function isPresent(entry) {
-          return activeScenario?.areas.includes(entry.feature.id) ?? false;
-        }
-
-        // fill opacity scales with the value relative to the largest area value of the active scenario
-        function styleFor(entry) {
-          if (!isPresent(entry)) return ABSENT_STYLE;
-          const values = scenarioValues();
-          const value = values[entry.feature.id];
-          if (!value) return NO_VALUE_STYLE;
-          const max = Math.max(...Object.values(values));
-          return { color: activeScenario.color, fillColor: activeScenario.color, fillOpacity: 0.2 + 0.65 * value / max, weight: 1.5, dashArray: null };
-        }
-
-        function tooltipFor(entry) {
-          const name = escapeHtml(entry.feature.properties.name);
-          if (!isPresent(entry)) return `<b>${name}</b><br>nicht in diesem Szenario`;
-          const value = scenarioValues()[entry.feature.id];
-          return `<b>${name}</b><br>${value ? formatMWh(value) + ' MWh' : 'keine Daten'}`;
-        }
-
-        function baseLabelOpacity(entry) {
-          return isPresent(entry) ? 1 : 0.5;
-        }
-
-        function resetStyles() {
-          selected = null;
-          layers.forEach(entry => {
-            entry.poly.setStyle(entry.style);
-            setLabelOpacity(entry.label, baseLabelOpacity(entry));
+        function updateScale() {
+          // breaks over all compared scenarios, so colors stay comparable when switching
+          scale = choropleth({
+            values: data.scenarios.flatMap(s => Object.values(s.metrics[metric] ?? {})),
+            color: active?.color ?? '#94A3B8',
+            formatValue: formatMWh,
           });
+          map.setLegend(scale.legend(`${AREA_METRICS[metric].label} (MWh)`));
         }
 
-        function selectPoly(target) {
-          selected = target;
-          layers.forEach(entry => {
-            if (entry === target) {
-              entry.poly.setStyle({ ...entry.style, color: '#5B21B6', weight: 4 });
-              setLabelOpacity(entry.label, 1);
-            } else {
-              entry.poly.setStyle({ ...entry.style, fillOpacity: entry.style.fillOpacity * 0.6 });
-              setLabelOpacity(entry.label, 0.4);
-            }
-          });
-        }
-
-        function applyState() {
-          selected = null;
-          layers.forEach(entry => {
-            entry.style = styleFor(entry);
-            entry.poly.setStyle(entry.style);
-            entry.poly.setTooltipContent(tooltipFor(entry));
-            setLabelOpacity(entry.label, baseLabelOpacity(entry));
-          });
-        }
-
-        document.addEventListener('area-map-change', e => {
-          if (!data) return;
-          activeScenario = data.scenarios.find(s => s.id === e.detail.scenario) ?? null;
+        updateScale();
+        map.setFeatures(data.features);
+        map.listen(document, 'area-map-change', e => {
+          active = data.scenarios.find(s => s.id === e.detail.scenario) ?? null;
           metric = e.detail.metric;
-          applyState();
+          map.select(null);
+          updateScale();
+          map.restyle();
         });
-
-        // (re)build the map in the current #flaechen-map, e.g. after an htmx swap of <main>
-        function buildMap() {
-          if (map) map.remove();
-          layers.length = 0;
-          selected = null;
-          data = JSON.parse(document.getElementById('area-map-data').textContent);
-          activeScenario = defaultAreaMapScenario(data) ?? null;
-          metric = 'electricity_generation';  // matches the side panel's initial metric
-
-          map = L.map('flaechen-map', { zoomControl: true });
-          addBaseTiles(map, '{{ CARTO_API_TOKEN|escapejs }}');
-
-          const group = L.featureGroup().addTo(map);
-          data.features.features.forEach(feature => {
-            const coords = lngLatToLatLng(feature.geometry.coordinates[0]);
-            const entry = { feature, poly: L.polygon(coords).addTo(group) };
-            entry.label = addAreaLabel(map, coords, feature.properties.name);
-            entry.poly.bindTooltip('', { sticky: true });
-            entry.poly.on('click', ev => {
-              L.DomEvent.stopPropagation(ev);
-              selected === entry ? resetStyles() : selectPoly(entry);
-            });
-            layers.push(entry);
-          });
-          applyState();
-
-          if (layers.length > 0) map.fitBounds(group.getBounds());
-          else map.setView([52.537, 13.335], 15);
-          map.on('click', resetStyles);
-        }
-
-        buildMap();
-        // the map container is replaced when htmx swaps <main>: rebuild in the new one
-        document.body.addEventListener('htmx:afterSettle', () => {
-          const container = document.getElementById('flaechen-map');
-          if (container && container !== map.getContainer()) buildMap();
-        });
-      })();
+        return map;
+      });
     </script>
 {% endblock mainContent %}

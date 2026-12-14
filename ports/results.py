@@ -3,6 +3,7 @@
 import json
 import random
 from collections import defaultdict
+from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -163,11 +164,14 @@ AREA_METRIC_CARRIERS: dict[str, Grid.CarrierChoices] = {
 """Area metric name -> carrier of the grids the generated energy flows into"""
 
 
-def areas_feature_collection(areas: Iterable[Area]) -> dict:
+def areas_feature_collection(
+    areas: Iterable[Area], extra_properties: Callable[[Area], dict] | None = None
+) -> dict:
     """GeoJSON FeatureCollection of areas with a geometry, for the read-only maps.
 
     Areas are identified by `internal_id`, which is stable across scenarios. When the same
     area occurs several times (e.g. areas of multiple scenarios), the first occurrence wins.
+    `extra_properties` adds properties per area (e.g. its components).
     """
     features = {}
     for area in areas:
@@ -183,6 +187,7 @@ def areas_feature_collection(areas: Iterable[Area]) -> dict:
                 "name": area.name,
                 "usage": area.usage,
                 "usage_label": area.get_usage_display(),
+                **(extra_properties(area) if extra_properties else {}),
             },
         }
     return {"type": "FeatureCollection", "features": list(features.values())}

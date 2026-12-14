@@ -97,3 +97,21 @@ function setLabelOpacity(label, opacity) {
     const span = label.getElement()?.querySelector('span');
     if (span) span.style.opacity = opacity;
 }
+
+/**
+ * Area metrics shown on the maps. Keys match AREA_METRIC_CARRIERS in ports/results.py,
+ * values are in kWh.
+ */
+const AREA_METRICS = Object.freeze({
+    electricity_generation: { label: 'Stromerzeugung', color: '#0891B2' },
+    heat_generation: { label: 'Wärmeerzeugung', color: '#EA580C' },
+});
+
+/**
+ * Format an energy value given in kWh as MWh (German number format).
+ * @param {number} kwh
+ * @returns {string}
+ */
+function formatMWh(kwh) {
+    return (kwh / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+}

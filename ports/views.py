@@ -1,5 +1,4 @@
 import inspect
-import json
 import logging
 import traceback
 from collections.abc import Iterable
@@ -1015,11 +1014,14 @@ def scenario_results(request, scenario_internal_id: UUID):
         # scenario not simulated yet
         raise Http404() from err
     result_data = result.resultdata_set.all()
-    # get areas information (geometry, components)
     areas = [
-        {
-            "name": area.name,
-            "geom": json.loads(area.geom.json),
+        area
+        for area in scenario.area_set.filter(geom__isnull=False)
+        if has_authorization(area, request.user, "view")
+    ]
+
+    def area_components(area: Area) -> dict:
+        return {
             "components": {
                 str(model_qs.model._meta.verbose_name): [
                     {
@@ -1031,11 +1033,13 @@ def scenario_results(request, scenario_internal_id: UUID):
                 for model_qs in area.get_all_components()
                 # storage has no power_kw
                 if model_qs.model is not Storage and model_qs.exists()
-            },
+            }
         }
-        for area in scenario.area_set.filter(geom__isnull=False)
-        if has_authorization(area, request.user, "view")
-    ]
+
+    area_map = {
+        "features": areas_feature_collection(areas, extra_properties=area_components),
+        "metrics": area_generation(scenario, areas),
+    }
     grid_type_summaries: dict[str, GridTypeSummary] = dict()
     for grid_type in Grid.CarrierChoices:
         grids_of_type = scenario.grid_set.filter(carrier=grid_type)
@@ -1063,7 +1067,7 @@ def scenario_results(request, scenario_internal_id: UUID):
         "scenario": scenario,
         "project": scenario.project,
         "result": result,
-        "areas": areas,
+        "area_map": area_map,
         "root_grids": root_grids,
         "time": timeindex,
         "grid_type_summaries": grid_type_summaries,

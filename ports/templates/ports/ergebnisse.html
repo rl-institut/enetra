@@ -304,7 +304,7 @@
           </div>
         </div>
 
-        {% if areas %}
+        {% if area_map.features.features %}
 
         <!-- Flächenübersicht -->
         <c-flaechen-uebersicht.index >
@@ -364,7 +364,8 @@
             <span class="text-base font-bold text-slate-800 uppercase">Komponenten</span>
           </div>
           <div style="margin-left:3rem;">
-          {% for area in areas %}
+          {% for feature in area_map.features.features %}
+            {% with area=feature.properties %}
             {% if area.components %}
             <div>
               <b>{{ area.name }}</b>
@@ -380,6 +381,7 @@
               </div>
             </div>
             {% endif %}
+            {% endwith %}
           {% endfor %}
           </div>
         </div>
