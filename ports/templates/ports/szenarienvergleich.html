@@ -291,7 +291,7 @@
     </main>
 
     <script>
-      mountMap('flaechen-map', el => showAreaMap(el, JSON.parse(document.getElementById('area-map-data').textContent), {
+     myMap= mountMap('flaechen-map', el => showAreaMap(el, JSON.parse(document.getElementById('area-map-data').textContent), {
         cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
         colorBy: 'scenario',
       }));

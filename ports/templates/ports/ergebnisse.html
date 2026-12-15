@@ -422,7 +422,7 @@
       // area map, only rendered if there are areas
       const areaMapData = document.getElementById('area-map-data');
       if (areaMapData) {
-        showAreaMap('flaechen-map', JSON.parse(areaMapData.textContent), { cartoApiToken: '{{CARTO_API_TOKEN}}' });
+        myMap = showAreaMap('flaechen-map', JSON.parse(areaMapData.textContent), { cartoApiToken: '{{CARTO_API_TOKEN}}' });
       }
 
       function updatePeakPower(event) {

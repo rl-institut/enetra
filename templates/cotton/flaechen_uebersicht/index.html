@@ -43,7 +43,12 @@ The metric dropdown dispatches `area-map-change` with {metric}.
 
   <!-- Card body: map + side panel (slot) -->
   <div class="flex border-t border-slate-200">
-    <div id="{{ map_id }}" class="flex-1 rounded-bl-lg" style="height: 480px;"></div>
+    <div class="relative flex-1">
+      <div id="{{ map_id }}" class="rounded-bl-lg" style="height: 480px;"></div>
+      <div class="absolute top-2.5 right-2.5 z-[1000] bg-white rounded-[8px] shadow-[0px_4px_8px_rgba(0,0,0,0.15)] px-3 py-2">
+        <c-map.fit-button onclick="document.getElementById('{{ map_id }}')._baseMap.fitToElements()" />
+      </div>
+    </div>
     {{ slot }}
   </div>
   {{ area_map_data|json_script:"area-map-data" }}

@@ -9,6 +9,8 @@
 //     popup:   (feature) => html | Node | null,   // shown on click, evaluated on click
 //     label / labelOpacity                        // text label at the polygon's centroid
 //     legendTemplate: 'area-map-legend',          // id of a <c-area-map.legend> template
+//     minZoom / maxZoom / center / zoom           // zoom range and initial view
+//     maxBounds                                   // panning limit, default: Germany with padding
 //   });
 //   map.setFeatures(featureCollection);           // GeoJSON polygons, feature.id must be set
 //   map.restyle();                                // re-evaluate style/tooltip, e.g. after a metric change
@@ -28,7 +30,14 @@ class BaseMap {
             popup: null,
             label: feature => feature.properties?.name,
             labelOpacity: () => 1,
-            fallbackView: { center: [52.537, 13.335], zoom: 15 },
+            minZoom: 8,
+            maxZoom: 18,
+            // initial view, kept when there are no features. As in the editor (getCenter in
+            // map-interface-enetra.js, getZoom in cotton/map_container.html)
+            center: [52.5381, 13.3322],
+            zoom: 16,
+            // panning limit: Germany (47.3-55.1°N, 5.9-15.0°E) with ~2-4° padding
+            maxBounds: [[45, 2], [57, 19]],
             legendTemplate: null,
             ...options,
         };
@@ -37,8 +46,11 @@ class BaseMap {
         this._legend = null;
         this._cleanups = [];
 
-        this.map = L.map(this.container, { zoomControl: true });
-        addBaseTiles(this.map, this.options.cartoApiToken);
+        const { minZoom, maxZoom, maxBounds, center, zoom } = this.options;
+        this.map = L.map(this.container, {
+            zoomControl: true, minZoom, maxZoom, maxBounds, maxBoundsViscosity: 1.0, center, zoom,
+        });
+        addBaseTiles(this.map, this.options.cartoApiToken, { minZoom, maxZoom });
         this.group = L.featureGroup().addTo(this.map);
         this.labels = L.layerGroup().addTo(this.map);
         this.map.on('click', () => this.select(null));
@@ -66,7 +78,7 @@ class BaseMap {
             this.entries.set(entry.id, entry);
         }
         this.restyle();
-        if (fit) this.fit();
+        if (fit) this.fitToElements();
     }
 
     /** Re-evaluate style, label opacity and tooltip of all features. */
@@ -98,11 +110,10 @@ class BaseMap {
         this.restyle();
     }
 
-    /** Zoom to all features, or to the fallback view if there are none. */
-    fit() {
+    /** Zoom to all features (same name and behavior as MyMap.fitToElements in create_map.js). */
+    fitToElements() {
         const bounds = this.group.getBounds();
-        if (bounds.isValid()) this.map.fitBounds(bounds, { padding: [20, 20] });
-        else this.map.setView(this.options.fallbackView.center, this.options.fallbackView.zoom);
+        if (bounds.isValid()) this.map.fitBounds(bounds);
     }
 
     /**
