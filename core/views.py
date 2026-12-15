@@ -239,6 +239,7 @@ def user_rights_view(
         user.active = False
         users[invite.payload["role"]].add(user)
 
+    invite_urls = {}
     delete_urls = {}
     if request.user.is_superuser or request.user == project.manager:
         for user in chain(users[Role.EDITOR.value], users[Role.OBSERVER.value]):
@@ -249,14 +250,20 @@ def user_rights_view(
                     "ports:api_remove_project_invite",
                     kwargs={"signed_invite_id": signed_id},
                 )
+                # allow resending of invite
+                invite_urls[user] = reverse(
+                    "ports:api_resend_project_invite",
+                    kwargs={"signed_invite_id": signed_id},
+                )
 
             else:
                 # User is part of the project. Delete user from group and remove all user managed content from project
                 url = reverse(
                     "ports:api_remove_project_user",
-                    kwargs={"project_internal_id": project_internal_id, "email": user.email},
+                    kwargs={"project_internal_id": project_internal_id, "email": user.username},
                 )
             delete_urls[user] = url
+    context["invite_urls"] = invite_urls
     context["delete_urls"] = delete_urls
     # Sort the users by lastname, email and activity
     for role, role_users in users.items():

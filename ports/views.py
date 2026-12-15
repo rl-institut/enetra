@@ -16,6 +16,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core import signing
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import BooleanField
@@ -1885,7 +1886,7 @@ def remove_project_user(
     if not request.user.is_superuser and project.manager != request.user:
         return HttpResponseForbidden("Not Allowed")
     group = Group.objects.get(name=project.group_name())
-    user = get_object_or_404(User, email=email)
+    user = get_object_or_404(User, username=email)
     remove_user_content(project, user)
     group.user_set.remove(user)
     # clean up stale permissions, e.g. user permission or group permission
@@ -1919,6 +1920,35 @@ def remove_project_invite(request: HttpRequest, signed_invite_id: str) -> HttpRe
         return HttpResponseForbidden("Not Allowed")
     invite.delete()
     return JsonResponse({"status": "success", "message": "Invite removed"}, status=200)
+
+
+def resend_project_invite(request: HttpRequest, signed_invite_id: str) -> HttpResponse:
+    """Resend a pending (not-yet-accepted) invite, identified by its signed id."""
+    invite_id = int(signing.loads(signed_invite_id, salt="invite_id"))
+    # assert permission
+    invite = Invite.objects.get(id=invite_id)
+
+    internal_id = invite.payload["project_internal_id"]
+    project = Project.objects.get(internal_id=internal_id)
+    if not request.user.is_superuser and request.user != project.manager:
+        return HttpResponseForbidden("Not Allowed")
+
+    email = invite.payload["email"]
+
+    # increase expiration date
+    invite.expires_at = datetime.now() + timedelta(days=365)
+    invite.save(update_fields=["expires_at"])
+    invite_url = request.build_absolute_uri(
+        reverse("core:invite", query={"project_token": invite.token})
+    )
+    mail.send_mail(
+        subject="Einladung zu Projekt",
+        message=f"Du wurdest zum Projekt {project.name} eingeladen. Klicke auf folgenden link um die Einladung anzunehmen {invite_url}",
+        from_email=None,
+        recipient_list=[email],
+        fail_silently=False,
+    )
+    return JsonResponse({"status": "success", "message": "Invite resent"}, status=200)
 
 
 class ApiView(View):
