@@ -84,7 +84,9 @@ class InviteTests(TestCase):
 
     def test_deletion_of_access_by_project_manager(self):
         invite = self.create_invite(email="invitee@example.com")
-        invitee = User.objects.create_user("invitee", email="invitee@example.com", password="pass")
+        invitee = User.objects.create_user(
+            "invitee@example.com", email="invitee@example.com", password="pass"
+        )
         self.client.force_login(invitee)
         self.client.get(self.invite_url(invite.token))
         self.assertIn(invitee, self.group.user_set.all())
@@ -104,7 +106,9 @@ class InviteTests(TestCase):
 
     def test_removal_by_project_manager_deletes_users_content_in_project(self):
         invite = self.create_invite(email="invitee@example.com")
-        invitee = User.objects.create_user("invitee", email="invitee@example.com", password="pass")
+        invitee = User.objects.create_user(
+            "invitee@example.com", email="invitee@example.com", password="pass"
+        )
         self.client.force_login(invitee)
         self.client.get(self.invite_url(invite.token))
         self.assertIn(invitee, self.group.user_set.all())
