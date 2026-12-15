@@ -9,6 +9,7 @@
     <script src="{% static 'js/map_utils.js' %}"></script>
     <script src="{% static 'js/choropleth.js' %}"></script>
     <script src="{% static 'js/base_map.js' %}"></script>
+    <script src="{% static 'ports/area_map.js' %}"></script>
 {% endblock extraHead %}
 
 {% block mainContent %}
@@ -231,159 +232,68 @@
         </div>
 
         <!-- Flächenübersicht -->
-        {{ area_map|json_script:"area-map-data" }}
-        <c-area-map.legend id="area-map-legend" />
-        <div class="bg-white rounded-lg shadow-[0px_1px_2px_rgba(0,0,0,0.10)] outline outline-1 outline-offset-[-1px] outline-slate-200"
-          x-data="{
-            data: JSON.parse(document.getElementById('area-map-data').textContent),
-            metrics: AREA_METRICS,
-            metric: 'electricity_generation',
-            active: null,
-            metricOpen: false,
-            init() {
-              this.active = defaultAreaMapScenario(this.data)?.id ?? null;
-              const notify = () => document.dispatchEvent(new CustomEvent('area-map-change', { detail: { scenario: this.active, metric: this.metric } }));
-              this.$watch('active', notify);
-              this.$watch('metric', notify);
-            },
-            hasValues(s) { return Object.keys(s.metrics[this.metric] ?? {}).length > 0; },
-            total(s) { return Object.values(s.metrics[this.metric] ?? {}).reduce((a, b) => a + b, 0); },
-            get maxTotal() { return Math.max(0, ...this.data.scenarios.map(s => this.total(s))); },
-          }">
-
-          <!-- Card header -->
-          <div class="select-none relative z-[1001] flex items-center justify-between px-6 py-4">
-            <div class="flex items-center gap-4">
-              <span class="text-base font-bold text-slate-800 uppercase">Flächenübersicht</span>
-              <!-- Metric dropdown -->
-              <div class="relative">
-                <button @click="metricOpen = !metricOpen" class="select-none h-10 bg-white hover:bg-slate-50 transition-colors duration-150 px-4 py-3 rounded-[3px] outline outline-1 outline-offset-[-1px] outline-slate-300 flex items-center gap-2 cursor-pointer">
-                  <span class="text-sm text-slate-800" x-text="metrics[metric].label"></span>
-                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-800"></i>
-                </button>
-                <div x-show="metricOpen" @click.outside="metricOpen = false" class="absolute left-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-[1002] min-w-full py-1">
-                  <template x-for="(m, key) in metrics" :key="key">
-                    <button @click="metric = key; metricOpen = false" x-text="m.label" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150"></button>
-                  </template>
-                </div>
-              </div>
-            </div>
-            <div class="relative" x-data="{ open: false }">
-              <button @click="open = !open" class="select-none cursor-pointer text-slate-400 hover:text-slate-600 transition-colors duration-150">
-                <i data-lucide="ellipsis" class="w-5 h-5"></i>
-              </button>
-              <div x-show="open" @click.outside="open = false" class="absolute right-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-[1002] py-1 w-48">
-                <button @click="open = false" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
-                  <i data-lucide="download" class="w-4 h-4 shrink-0"></i> CSV herunterladen
-                </button>
-                <button @click="open = false" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
-                  <i data-lucide="table" class="w-4 h-4 shrink-0"></i> Excel herunterladen
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card body: map + side panel -->
-          <div class="flex border-t border-slate-200">
-
-            <!-- Leaflet map -->
-            <div id="flaechen-map" class="flex-1 rounded-bl-lg" style="height: 480px;"></div>
-
-            <!-- Side panel -->
-            <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-4 rounded-br-lg">
-              <span class="select-none text-sm font-semibold text-slate-800" x-text="'Gesamte ' + metrics[metric].label"></span>
-              <div class="flex flex-col gap-4">
-                <template x-for="s in data.scenarios" :key="s.id">
-                  <div class="flex items-center gap-4 cursor-pointer" @click="active = s.id">
-                    <!-- Radio button -->
-                    <div class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors duration-150"
-                      :style="active === s.id ? { borderColor: s.color } : { borderColor: '#CBD5E1' }">
-                      <div class="w-2 h-2 rounded-full transition-all duration-150"
-                        :style="active === s.id ? { backgroundColor: s.color } : { backgroundColor: 'transparent' }"></div>
+        <c-flaechen-uebersicht.index :area_map_data="area_map_data">
+          <!-- Side panel: scenario selection. Metric changes come from the dropdown of the card -->
+          <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-4 rounded-br-lg"
+            x-data="{
+              data: JSON.parse(document.getElementById('area-map-data').textContent),
+              metrics: AREA_METRICS,
+              metric: DEFAULT_AREA_METRIC,
+              active: null,
+              init() {
+                this.active = defaultAreaMapScenario(this.data)?.id ?? null;
+                this.$watch('active', id => document.dispatchEvent(new CustomEvent('area-map-change', { detail: { scenario: id } })));
+              },
+              hasValues(s) { return Object.keys(s.metrics[this.metric] ?? {}).length > 0; },
+              total(s) { return Object.values(s.metrics[this.metric] ?? {}).reduce((a, b) => a + b, 0); },
+              get maxTotal() { return Math.max(0, ...this.data.scenarios.map(s => this.total(s))); },
+            }"
+            @area-map-change.document="if ($event.detail.metric) metric = $event.detail.metric">
+            <span class="select-none text-sm font-semibold text-slate-800" x-text="'Gesamte ' + metrics[metric].label"></span>
+            <div class="flex flex-col gap-4">
+              <template x-for="s in data.scenarios" :key="s.id">
+                <div class="flex items-center gap-4 cursor-pointer" @click="active = s.id">
+                  <!-- Radio button -->
+                  <div class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors duration-150"
+                    :style="active === s.id ? { borderColor: s.color } : { borderColor: '#CBD5E1' }">
+                    <div class="w-2 h-2 rounded-full transition-all duration-150"
+                      :style="active === s.id ? { backgroundColor: s.color } : { backgroundColor: 'transparent' }"></div>
+                  </div>
+                  <!-- Label + bar -->
+                  <div class="flex-1 flex flex-col gap-2 min-w-0">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="text-sm text-slate-800 truncate">
+                        <span x-text="s.name"></span>
+                        <span x-show="s.is_base" class="text-slate-500">(Basis)</span>
+                      </span>
+                      <span class="text-sm font-semibold text-slate-800 whitespace-nowrap shrink-0">
+                        <template x-if="hasValues(s)">
+                          <span><span x-text="formatMWh(total(s))"></span> <span class="font-normal text-slate-500">MWh</span></span>
+                        </template>
+                        <template x-if="!hasValues(s)">
+                          <span class="font-normal text-slate-500">keine Daten</span>
+                        </template>
+                      </span>
                     </div>
-                    <!-- Label + bar -->
-                    <div class="flex-1 flex flex-col gap-2 min-w-0">
-                      <div class="flex items-baseline justify-between gap-2">
-                        <span class="text-sm text-slate-800 truncate">
-                          <span x-text="s.name"></span>
-                          <span x-show="s.is_base" class="text-slate-500">(Basis)</span>
-                        </span>
-                        <span class="text-sm font-semibold text-slate-800 whitespace-nowrap shrink-0">
-                          <template x-if="hasValues(s)">
-                            <span><span x-text="formatMWh(total(s))"></span> <span class="font-normal text-slate-500">MWh</span></span>
-                          </template>
-                          <template x-if="!hasValues(s)">
-                            <span class="font-normal text-slate-500">keine Daten</span>
-                          </template>
-                        </span>
-                      </div>
-                      <div class="relative h-1 w-full bg-slate-200 rounded-full overflow-hidden">
-                      <!-- Bar plot of Scenario Metric vs maxTotal of all scenarios -->
-                        <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-150"
-                          :style="{ backgroundColor: s.color, width: (maxTotal > 0 ? total(s) * 100 / maxTotal : 0) + '%' }"></div>
-                      </div>
+                    <div class="relative h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                    <!-- Bar plot of Scenario Metric vs maxTotal of all scenarios -->
+                      <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-150"
+                        :style="{ backgroundColor: s.color, width: (maxTotal > 0 ? total(s) * 100 / maxTotal : 0) + '%' }"></div>
                     </div>
                   </div>
-                </template>
-              </div>
+                </div>
+              </template>
             </div>
           </div>
-        </div>
+        </c-flaechen-uebersicht.index>
 
       </div>
     </main>
 
     <script>
-      // shared by the Alpine side panel and the map
-      function defaultAreaMapScenario(data) {
-        return data.scenarios.find(s => !s.is_base) ?? data.scenarios[0];
-      }
-
-      // areas which do not exist in the active scenario
-      const ABSENT_AREA_STYLE = { color: '#CBD5E1', weight: 1, fillColor: '#F1F5F9', fillOpacity: 0.3, dashArray: '4,4' };
-
-      mountMap('flaechen-map', el => {
-        const data = JSON.parse(document.getElementById('area-map-data').textContent);
-        let active = defaultAreaMapScenario(data) ?? null;
-        let metric = 'electricity_generation';  // matches the side panel's initial metric
-        let scale = null;
-
-        const isPresent = feature => active?.areas.includes(feature.id) ?? false;
-        const value = feature => active?.metrics[metric]?.[feature.id];
-
-        const map = new BaseMap(el, {
-          cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
-          legendTemplate: 'area-map-legend',
-          style: feature => isPresent(feature) ? scale.style(value(feature)) : ABSENT_AREA_STYLE,
-          labelOpacity: feature => isPresent(feature) ? 1 : 0.5,
-          tooltip: feature => {
-            const name = `<b>${escapeHtml(feature.properties.name)}</b>`;
-            if (!isPresent(feature)) return `${name}<br>nicht in diesem Szenario`;
-            const v = value(feature);
-            return `${name}<br>${AREA_METRICS[metric].label}: ${v === undefined ? 'keine Daten' : formatMWh(v) + ' MWh'}`;
-          },
-        });
-
-        function updateScale() {
-          // breaks over all compared scenarios, so colors stay comparable when switching
-          scale = choropleth({
-            values: data.scenarios.flatMap(s => Object.values(s.metrics[metric] ?? {})),
-            color: active?.color ?? '#94A3B8',
-            formatValue: formatMWh,
-          });
-          map.setLegend(scale.legend(`${AREA_METRICS[metric].label} (MWh)`));
-        }
-
-        updateScale();
-        map.setFeatures(data.features);
-        map.listen(document, 'area-map-change', e => {
-          active = data.scenarios.find(s => s.id === e.detail.scenario) ?? null;
-          metric = e.detail.metric;
-          map.select(null);
-          updateScale();
-          map.restyle();
-        });
-        return map;
-      });
+      mountMap('flaechen-map', el => showAreaMap(el, JSON.parse(document.getElementById('area-map-data').textContent), {
+        cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
+        colorBy: 'scenario',
+      }));
     </script>
 {% endblock mainContent %}

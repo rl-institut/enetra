@@ -1,11 +1,15 @@
-{% load static %}
 {% comment %}
-Map of the scenario's areas with a choropleth of the selected area metric.
-Needs `area_map` in the context: {"features": GeoJSON FeatureCollection, "metrics": {metric: {area_id: kWh}}}
-(see areas_feature_collection / area_generation in ports/results.py).
-The slot is rendered as side panel next to the map.
+Card with the area map: header with metric dropdown, map element, legend template and the
+popup templates of the areas. The slot is rendered as side panel next to the map.
+
+Markup only: the page loads map_utils.js, choropleth.js, base_map.js and ports/area_map.js
+(in the head, so htmx swaps of this card do not execute them again) and starts the map with
+showAreaMap('{{ map_id }}', data, ...).
+Pass `area_map_data` explicitly: the result of area_map_data in ports/results.py
+({features, scenarios}).
+The metric dropdown dispatches `area-map-change` with {metric}.
 {% endcomment %}
-<c-vars map_id="flaechen-map" />
+<c-vars map_id="flaechen-map" area_map_data />
 
 
 <div class="bg-white rounded-lg shadow-[0px_1px_2px_rgba(0,0,0,0.10)] outline outline-1 outline-offset-[-1px] outline-slate-200">
@@ -16,7 +20,7 @@ The slot is rendered as side panel next to the map.
       <span class="text-base font-bold text-slate-800 uppercase">Flächenübersicht</span>
       <!-- Metric dropdown: the map listens to area-map-change -->
       <div class="relative"
-        x-data="{ open: false, metric: 'electricity_generation', metrics: AREA_METRICS }"
+        x-data="{ open: false, metric: DEFAULT_AREA_METRIC, metrics: AREA_METRICS }"
         x-init="$watch('metric', m => $dispatch('area-map-change', { metric: m }))">
         <button @click="open = !open" class="select-none h-10 bg-white hover:bg-slate-50 transition-colors duration-150 px-4 py-3 rounded-[3px] outline outline-1 outline-offset-[-1px] outline-slate-300 flex items-center gap-2 cursor-pointer">
           <span class="text-sm text-slate-800" x-text="metrics[metric].label"></span>
@@ -42,8 +46,8 @@ The slot is rendered as side panel next to the map.
     <div id="{{ map_id }}" class="flex-1 rounded-bl-lg" style="height: 480px;"></div>
     {{ slot }}
   </div>
-  {{ area_map|json_script:"area-map-data" }}
-  {% for feature in area_map.features.features %}
+  {{ area_map_data|json_script:"area-map-data" }}
+  {% for feature in area_map_data.features.features %}
     {% if feature.properties.components %}
       <template data-feature-popup="{{ feature.id }}">
         <c-area-map.components-popup :components="feature.properties.components" />
@@ -52,15 +56,3 @@ The slot is rendered as side panel next to the map.
   {% endfor %}
   <c-area-map.legend id="area-map-legend" />
 </div>
-
-<script src="{% static 'js/map_utils.js' %}"></script>
-<script src="{% static 'js/choropleth.js' %}"></script>
-<script src="{% static 'js/base_map.js' %}"></script>
-<script src="{% static 'ports/results_map.js' %}"></script>
-<script>
-  showResultsMap(
-    '{{ map_id }}',
-    JSON.parse(document.getElementById('area-map-data').textContent),
-    '{{CARTO_API_TOKEN}}',
-  );
-</script>

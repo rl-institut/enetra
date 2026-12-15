@@ -58,8 +58,8 @@ from ports.models import update_scenario_post_save
 from ports.results import GridTypeSummary
 from ports.results import ScenarioSummary
 from ports.results import SingleGridSummary
-from ports.results import area_generation
-from ports.results import areas_feature_collection
+from ports.results import area_components
+from ports.results import area_map_data
 from ports.results import grid_summary
 from ports.results import merge_grid_summaries_and_add_percent
 from ports.results import scenario_summary
@@ -960,44 +960,22 @@ def scenario_comparison(request, project_internal_id: UUID):
     }
 
     # data for the Flächenübersicht map: areas of all compared scenarios and their metrics
-    map_scenarios = [base] + rows
-    map_areas = {
-        display.scenario.internal_id: [
-            area
-            for area in display.scenario.area_set.filter(geom__isnull=False)
-            # TODO: authorization for display area?
-            if has_authorization(area, request.user, "view")
-        ]
-        for display in map_scenarios
-    }
-    area_map = {
-        "features": areas_feature_collection(
-            area for areas in map_areas.values() for area in areas
-        ),
-        "scenarios": [
-            {
-                "id": str(display.scenario.internal_id),
-                "name": display.scenario.name,
-                "color": display.color or COMPARISON_FALLBACK_COLOR,
-                "is_base": display is base,
-                # area internal_ids of this scenario. Others are shown greyed out
-                "areas": [
-                    str(area.internal_id) for area in map_areas[display.scenario.internal_id]
-                ],
-                "metrics": area_generation(
-                    display.scenario, map_areas[display.scenario.internal_id]
-                ),
-            }
-            for display in map_scenarios
-        ],
-    }
+    area_map = area_map_data(
+        [display.scenario for display in [base] + rows],
+        request.user,
+        colors={
+            display.scenario.internal_id: display.color or COMPARISON_FALLBACK_COLOR
+            for display in [base] + rows
+        },
+        base=base_scenario,
+    )
 
     context = dict(
         base=base,
         rows=rows,
         project=project,
         scenario_selection=scenario_selection,
-        area_map=area_map,
+        area_map_data=area_map,
     )
     response = render(request, "ports/szenarienvergleich.html", context)
     return response
@@ -1014,32 +992,7 @@ def scenario_results(request, scenario_internal_id: UUID):
         # scenario not simulated yet
         raise Http404() from err
     result_data = result.resultdata_set.all()
-    areas = [
-        area
-        for area in scenario.area_set.filter(geom__isnull=False)
-        if has_authorization(area, request.user, "view")
-    ]
-
-    def area_components(area: Area) -> dict:
-        return {
-            "components": {
-                str(model_qs.model._meta.verbose_name): [
-                    {
-                        "name": c.name,
-                        "power": c.power_kw,
-                    }
-                    for c in model_qs.order_by("id")
-                ]
-                for model_qs in area.get_all_components()
-                # storage has no power_kw
-                if model_qs.model is not Storage and model_qs.exists()
-            }
-        }
-
-    area_map = {
-        "features": areas_feature_collection(areas, extra_properties=area_components),
-        "metrics": area_generation(scenario, areas),
-    }
+    area_map = area_map_data([scenario], request.user, extra_properties=area_components)
     grid_type_summaries: dict[str, GridTypeSummary] = dict()
     for grid_type in Grid.CarrierChoices:
         grids_of_type = scenario.grid_set.filter(carrier=grid_type)
@@ -1067,7 +1020,7 @@ def scenario_results(request, scenario_internal_id: UUID):
         "scenario": scenario,
         "project": scenario.project,
         "result": result,
-        "area_map": area_map,
+        "area_map_data": area_map,
         "root_grids": root_grids,
         "time": timeindex,
         "grid_type_summaries": grid_type_summaries,

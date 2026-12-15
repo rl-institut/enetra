@@ -12,6 +12,10 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
     <script src="{% static 'ports/results.js' %}"></script>
+    <script src="{% static 'js/map_utils.js' %}"></script>
+    <script src="{% static 'js/choropleth.js' %}"></script>
+    <script src="{% static 'js/base_map.js' %}"></script>
+    <script src="{% static 'ports/area_map.js' %}"></script>
 
   </head>
   <body class="bg-slate-50 font-[Inter,sans-serif] text-slate-800 min-h-screen flex flex-col">
@@ -304,10 +308,10 @@
           </div>
         </div>
 
-        {% if area_map.features.features %}
+        {% if area_map_data.features.features %}
 
         <!-- Flächenübersicht -->
-        <c-flaechen-uebersicht.index >
+        <c-flaechen-uebersicht.index :area_map_data="area_map_data">
 
             <!-- Side panel -->
             <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-6 rounded-br-lg" x-data="{ details: true }">
@@ -364,7 +368,7 @@
             <span class="text-base font-bold text-slate-800 uppercase">Komponenten</span>
           </div>
           <div style="margin-left:3rem;">
-          {% for feature in area_map.features.features %}
+          {% for feature in area_map_data.features.features %}
             {% with area=feature.properties %}
             {% if area.components %}
             <div>
@@ -415,6 +419,12 @@
     {{ time|json_script:"time" }}
 
     <script>
+      // area map, only rendered if there are areas
+      const areaMapData = document.getElementById('area-map-data');
+      if (areaMapData) {
+        showAreaMap('flaechen-map', JSON.parse(areaMapData.textContent), { cartoApiToken: '{{CARTO_API_TOKEN}}' });
+      }
+
       function updatePeakPower(event) {
         let target = event.target;
         document.getElementById('lbl-peak-power').textContent = target.textContent;

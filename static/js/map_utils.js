@@ -102,6 +102,8 @@ const AREA_METRICS = Object.freeze({
     electricity_generation: { label: 'Stromerzeugung', color: '#0891B2' },
     heat_generation: { label: 'Wärmeerzeugung', color: '#EA580C' },
 });
+// metric shown initially by the map, its dropdown and side panels
+const DEFAULT_AREA_METRIC = Object.keys(AREA_METRICS)[0];
 
 /**
  * Format an energy value given in kWh as MWh (German number format).

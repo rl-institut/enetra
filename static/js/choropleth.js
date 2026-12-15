@@ -44,26 +44,18 @@ function sequentialColors(base, n) {
 }
 
 /**
- * Class breaks for the positive values.
+ * Equal interval class breaks for the positive values.
  * @param {number[]} values positive, finite
  * @param {number} classes
- * @param {'equal'|'quantile'} method
  * @returns {number[]} upper bounds of each class, ascending; last == max
  */
-function _breaks(values, classes, method) {
+function _breaks(values, classes) {
     const sorted = [...values].sort((a, b) => a - b);
     const min = sorted[0];
     const max = sorted[sorted.length - 1];
     if (min === max) return [max];
     const n = Math.min(classes, sorted.length);
-    const breaks = [];
-    for (let i = 1; i <= n; i++) {
-        breaks.push(method === 'quantile'
-            ? sorted[Math.ceil(i * sorted.length / n) - 1]
-            : min + (max - min) * i / n);
-    }
-    // quantiles can repeat for duplicate values
-    return [...new Set(breaks)];
+    return Array.from({ length: n }, (_, i) => min + (max - min) * (i + 1) / n);
 }
 
 /**
@@ -76,13 +68,12 @@ function _breaks(values, classes, method) {
  *   so colors stay comparable when switching between them)
  * @param {string} options.color hex base color
  * @param {number} [options.classes=5]
- * @param {'equal'|'quantile'} [options.method='equal']
  * @param {(v: number) => string} [options.formatValue] used for legend labels
  * @param {string} [options.noDataLabel]
  */
-function choropleth({ values, color, classes = 5, method = 'equal', formatValue = v => String(v), noDataLabel = '0 / keine Daten' }) {
+function choropleth({ values, color, classes = 5, formatValue = v => String(v), noDataLabel = '0 / keine Daten' }) {
     const positive = values.filter(v => Number.isFinite(v) && v > 0);
-    const breaks = positive.length ? _breaks(positive, classes, method) : [];
+    const breaks = positive.length ? _breaks(positive, classes) : [];
     const colors = sequentialColors(color, Math.max(breaks.length, 1));
     const min = positive.length ? Math.min(...positive) : 0;
 

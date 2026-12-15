@@ -7,6 +7,7 @@ from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import QuerySet
 
@@ -16,6 +17,8 @@ from ports.models import Grid
 from ports.models import ResultData
 from ports.models import Scenario
 from ports.models import Storage
+
+from .authorization import has_authorization
 
 
 @dataclass
@@ -164,8 +167,13 @@ AREA_METRIC_CARRIERS: dict[str, Grid.CarrierChoices] = {
 """Area metric name -> carrier of the grids the generated energy flows into"""
 
 
+ExtraProperties = Callable[[list[Area]], dict[str, dict]]
+"""Additional feature properties for a list of areas, as {area internal_id: properties}.
+Called once for all areas, so implementations can query in bulk."""
+
+
 def areas_feature_collection(
-    areas: Iterable[Area], extra_properties: Callable[[Area], dict] | None = None
+    areas: Iterable[Area], extra_properties: ExtraProperties | None = None
 ) -> dict:
     """GeoJSON FeatureCollection of areas with a geometry, for the read-only maps.
 
@@ -173,11 +181,13 @@ def areas_feature_collection(
     area occurs several times (e.g. areas of multiple scenarios), the first occurrence wins.
     `extra_properties` adds properties per area (e.g. its components).
     """
-    features = {}
+    unique: dict[str, Area] = {}
     for area in areas:
-        key = str(area.internal_id)
-        if area.geom is None or key in features:
-            continue
+        if area.geom is not None:
+            unique.setdefault(str(area.internal_id), area)
+    extra = extra_properties(list(unique.values())) if extra_properties else {}
+    features = {}
+    for key, area in unique.items():
         features[key] = {
             "type": "Feature",
             "id": key,
@@ -187,7 +197,7 @@ def areas_feature_collection(
                 "name": area.name,
                 "usage": area.usage,
                 "usage_label": area.get_usage_display(),
-                **(extra_properties(area) if extra_properties else {}),
+                **extra.get(key, {}),
             },
         }
     return {"type": "FeatureCollection", "features": list(features.values())}
@@ -233,3 +243,85 @@ def area_generation(scenario: Scenario, areas: Iterable[Area]) -> dict[str, dict
             totals[str(component_area[component_id])] += sum(value)
         metrics[metric] = {area_id: round(total) for area_id, total in totals.items()}
     return metrics
+
+
+def visible_areas(scenario: Scenario, user: User) -> list[Area]:
+    """Areas of the scenario with a geometry, which the user may view"""
+    return [
+        area
+        for area in scenario.area_set.filter(geom__isnull=False)
+        if has_authorization(area, user, "view")
+    ]
+
+
+def area_components(areas: list[Area]) -> dict[str, dict]:
+    """Feature properties with the components of each area grouped by verbose type name,
+    for `areas_feature_collection(extra_properties=...)`. One query per component type."""
+    key_by_pk = {area.pk: str(area.internal_id) for area in areas}
+    components: dict[str, dict[str, list]] = {key: {} for key in key_by_pk.values()}
+    for relation in Area._meta.related_objects:
+        # e.g. Generator or Heatpump
+        model = relation.related_model
+        # only electric components: skips loads, grids (many-to-many) and storage (no power_kw)
+        if not issubclass(model, ElectricComponent):
+            continue
+        # the component's foreign key to Area, currently "area" for all component types
+        fk_name = relation.field.name
+        # e.g. "Generator", "Wärmepumpe"
+        verbose_name = str(model._meta.verbose_name)
+        # all components of this type on one of the areas (by pk), only the needed fields
+        rows = (
+            model.objects.filter(**{f"{fk_name}__in": key_by_pk.keys()})
+            .order_by("id")
+            .values_list(f"{fk_name}_id", "name", "power_kw")
+        )
+
+        # group by area internal_id (rows contain the area pk) and verbose name:
+        # components[area_internal_id]["Wärmepumpe"] =
+        #     [{"name": "MyHeatpump", "power": 20}, {"name": "OtherHeatpump", ...}]
+        for area_pk, name, power in rows:
+            components[key_by_pk[area_pk]].setdefault(verbose_name, []).append(
+                {"name": name, "power": power}
+            )
+    # wrap as feature properties:
+    # {area_internal_id: {"components": {"Wärmepumpe": [...], ...}}}
+    return {key: {"components": value} for key, value in components.items()}
+
+
+def area_map_data(
+    scenarios: Iterable[Scenario],
+    user: User,
+    *,
+    colors: dict | None = None,
+    base: Scenario | None = None,
+    extra_properties: ExtraProperties | None = None,
+) -> dict:
+    """Data of the area map (`showAreaMap` in ports/static/ports/area_map.js), for one or more
+    scenarios:
+
+    {"features": GeoJSON FeatureCollection of the visible areas of all scenarios,
+     "scenarios": [{"id", "name", "color", "is_base", "areas": [area ids of this scenario],
+                    "metrics": {metric: {area_id: kWh}}}]}
+
+    colors: scenario internal_id -> color (None: the map colors by metric).
+    """
+    scenarios = list(scenarios)
+    colors = colors or {}
+    areas = {scenario.internal_id: visible_areas(scenario, user) for scenario in scenarios}
+    return {
+        "features": areas_feature_collection(
+            (area for scenario_areas in areas.values() for area in scenario_areas),
+            extra_properties=extra_properties,
+        ),
+        "scenarios": [
+            {
+                "id": str(scenario.internal_id),
+                "name": scenario.name,
+                "color": colors.get(scenario.internal_id),
+                "is_base": base is not None and scenario.internal_id == base.internal_id,
+                "areas": [str(area.internal_id) for area in areas[scenario.internal_id]],
+                "metrics": area_generation(scenario, areas[scenario.internal_id]),
+            }
+            for scenario in scenarios
+        ],
+    }
