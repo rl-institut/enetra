@@ -25,7 +25,7 @@
       <span class="text-sm text-slate-500">{{project.created_at|date:"j.n.Y"}}</span>
     </div>
   </div>
-  <a href='{% url "core:szenarienvergleich" %}' class="select-none flex-1 px-6 py-2 text-cyan-700 rounded-full outline outline-1 outline-offset-[-1px] outline-cyan-700 hover:bg-cyan-700 hover:text-white transition-colors duration-150 flex justify-center items-center gap-3 cursor-pointer">
+  <a href='{% url "ports:vergleich" project_internal_id=project.internal_id %}' class="select-none flex-1 px-6 py-2 text-cyan-700 rounded-full outline outline-1 outline-offset-[-1px] outline-cyan-700 hover:bg-cyan-700 hover:text-white transition-colors duration-150 flex justify-center items-center gap-3 cursor-pointer">
     <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
     <span class="text-sm font-semibold">Szenarienvergleich</span>
   </a>
