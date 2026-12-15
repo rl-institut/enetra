@@ -10,15 +10,13 @@ from dataclasses import dataclass
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import QuerySet
+from guardian.shortcuts import get_objects_for_user
 
 from ports.models import Area
 from ports.models import ElectricComponent
 from ports.models import Grid
 from ports.models import ResultData
 from ports.models import Scenario
-from ports.models import Storage
-
-from .authorization import has_authorization
 
 
 @dataclass
@@ -206,9 +204,9 @@ def areas_feature_collection(
 def area_generation(scenario: Scenario, areas: Iterable[Area]) -> dict[str, dict[str, float]]:
     """Generated energy per area in kWh, as {metric: {area internal_id: value}}.
 
-    The generation of an area is the sum of all flows from its components into the grids of
-    the metric's carrier (see AREA_METRIC_CARRIERS), assuming hourly timesteps like
-    `grid_summary`. Returns empty dicts per metric if the scenario has no result.
+    The generation of an area is the sum of all flows from its components (without storage)
+    into the grids of the metric's carrier (see AREA_METRIC_CARRIERS), assuming hourly
+    timesteps like `grid_summary`. Returns empty dicts per metric if the scenario has no result.
     """
     metrics: dict[str, dict[str, float]] = {metric: {} for metric in AREA_METRIC_CARRIERS}
     try:
@@ -217,10 +215,11 @@ def area_generation(scenario: Scenario, areas: Iterable[Area]) -> dict[str, dict
         return metrics
     areas = list(areas)
 
-    # component internal_id -> area internal_id, for all component types placed on an area
+    # component internal_id -> area internal_id, for all generating component types placed on
+    # an area. Storage is excluded: its discharge was already counted when it was charged
     component_area = {}
     for relation in Area._meta.related_objects:
-        if not issubclass(relation.related_model, ElectricComponent | Storage):
+        if not issubclass(relation.related_model, ElectricComponent):
             continue
         fk_name = relation.field.name
         component_area.update(
@@ -245,19 +244,26 @@ def area_generation(scenario: Scenario, areas: Iterable[Area]) -> dict[str, dict
     return metrics
 
 
-def visible_areas(scenario: Scenario, user: User) -> list[Area]:
-    """Areas of the scenario with a geometry, which the user may view"""
-    return [
-        area
-        for area in scenario.area_set.filter(geom__isnull=False)
-        if has_authorization(area, user, "view")
-    ]
+def areas_with_details(areas: list[Area], user: User) -> set[int]:
+    """pks of the areas whose details (e.g. components) the user may see: managed areas and
+    areas with the "details" permission. Like the editor (views.geometries), in two queries."""
+    qs = Area.objects.filter(pk__in=[area.pk for area in areas])
+    allowed = set(get_objects_for_user(user, "details", qs).values_list("pk", flat=True))
+    return allowed | set(qs.filter(manager=user).values_list("pk", flat=True))
 
 
-def area_components(areas: list[Area]) -> dict[str, dict]:
+def area_components(areas: list[Area], user: User) -> dict[str, dict]:
     """Feature properties with the components of each area grouped by verbose type name,
-    for `areas_feature_collection(extra_properties=...)`. One query per component type."""
+    for `areas_feature_collection(extra_properties=partial(area_components, user=...))`.
+    Areas without details permission (see areas_with_details) get no components.
+    One query per component type."""
     key_by_pk = {area.pk: str(area.internal_id) for area in areas}
+    # areas are identified by internal_id: duplicates would merge the components of different
+    # areas, which points to a misconfiguration (e.g. areas of several scenarios)
+    if len(set(key_by_pk.values())) != len(areas):
+        raise ValueError("area_components: areas with duplicate internal_id")
+    allowed = areas_with_details(areas, user)
+    key_by_pk = {pk: key for pk, key in key_by_pk.items() if pk in allowed}
     components: dict[str, dict[str, list]] = {key: {} for key in key_by_pk.values()}
     for relation in Area._meta.related_objects:
         # e.g. Generator or Heatpump
@@ -290,7 +296,6 @@ def area_components(areas: list[Area]) -> dict[str, dict]:
 
 def area_map_data(
     scenarios: Iterable[Scenario],
-    user: User,
     *,
     colors: dict | None = None,
     base: Scenario | None = None,
@@ -299,7 +304,7 @@ def area_map_data(
     """Data of the area map (`showAreaMap` in ports/static/ports/area_map.js), for one or more
     scenarios:
 
-    {"features": GeoJSON FeatureCollection of the visible areas of all scenarios,
+    {"features": GeoJSON FeatureCollection of the areas with a geometry of all scenarios,
      "scenarios": [{"id", "name", "color", "is_base", "areas": [area ids of this scenario],
                     "metrics": {metric: {area_id: kWh}}}]}
 
@@ -307,7 +312,12 @@ def area_map_data(
     """
     scenarios = list(scenarios)
     colors = colors or {}
-    areas = {scenario.internal_id: visible_areas(scenario, user) for scenario in scenarios}
+    # all areas are shown, like in the editor. The views check the project permission,
+    # details per area are restricted by extra_properties (e.g. area_components)
+    areas = {
+        scenario.internal_id: list(scenario.area_set.filter(geom__isnull=False))
+        for scenario in scenarios
+    }
     return {
         "features": areas_feature_collection(
             (area for scenario_areas in areas.values() for area in scenario_areas),

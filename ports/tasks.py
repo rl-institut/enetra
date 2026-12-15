@@ -553,14 +553,25 @@ def store_results(scenario, model, flows, started_at):
         logger.debug(f"{from_node} -> {to_node}: {sum(flow)}")
 
     # storage
+    try:
+        # columns are the GenericStorage nodes
+        storage_content = results["storage_content"]
+        nodes = {node.label: node for node in storage_content.columns}
+    except KeyError:
+        # the energy system has no storages
+        storage_content, nodes = None, {}
     for storage in scenario.storage_set.all():
+        # storages with missing values are not part of the energy system
+        node = nodes.get(f"storage_{storage.internal_id}")
+        if node is None:
+            continue
         result_data.append(
             ResultData(
                 result=result,
                 from_node=storage.internal_id,
                 to_node=None,
                 attribute="storage",
-                value=results["storage_content"][storage.internal_id].to_list(),
+                value=storage_content[node].to_list(),
             )
         )
 

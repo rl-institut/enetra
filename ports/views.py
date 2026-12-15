@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import datetime
 from datetime import timedelta
+from functools import partial
 from itertools import chain
 from typing import ClassVar
 from uuid import UUID
@@ -899,33 +900,49 @@ class ScenarioSummaryDisplay:
                     d.best.add(kpi)
 
 
+def _parse_uuids(values: list[str]) -> list[UUID]:
+    """The valid UUIDs of `values`, malformed values are dropped"""
+    uuids = []
+    for value in values:
+        try:
+            uuids.append(UUID(value))
+        except ValueError:
+            continue
+    return uuids
+
+
 @login_required()
 def scenario_comparison(request, project_internal_id: UUID):
     project = get_object_or_404(Project, internal_id=project_internal_id)
+    if not has_authorization(project, request.user, "details"):
+        return HttpResponseForbidden()
     if not project.scenario_set.exists():
         return HttpResponse("Es existieren noch keine Szenarios zum vergleichen")
 
-    if not has_authorization(project, request.user, "details"):
-        return HttpResponseForbidden()
     # which scenarios should be compared?
     # there is one base scenarios compared vs multiple other scenarios of the same project
     base_uuid = request.GET.get("base")
     if base_uuid:
-        base_scenario = get_object_or_404(Scenario, project=project, internal_id=base_uuid)
+        if not (parsed := _parse_uuids([base_uuid])):
+            raise Http404("Ungültiges Basisszenario")
+        base_scenario = get_object_or_404(Scenario, project=project, internal_id=parsed[0])
     else:
         base_scenario = project.baseline_scenario()
 
     tech_scenarios = list(project.technology_scenarios())
-    # uuids of scenarios to compare against
-    n_uuids = request.GET.getlist("scenario")
-    if n_uuids:
-        n_scenarios = list(Scenario.objects.filter(project=project, internal_id__in=n_uuids))
-    else:
-        # compare vs the 4 technology scenario by default
-        n_scenarios = tech_scenarios[:4]
-    # make the defaults explicit in the URL. Only redirect if this adds missing params,
-    # otherwise a project without technology scenarios would redirect forever
-    if not base_uuid or (not n_uuids and n_scenarios):
+    # uuids of scenarios to compare against, malformed ones are ignored
+    n_uuids = _parse_uuids(request.GET.getlist("scenario"))
+    # the base scenario is never compared against itself
+    n_scenarios = list(
+        Scenario.objects.filter(project=project, internal_id__in=n_uuids).exclude(
+            pk=base_scenario.pk
+        )
+    )
+    # first visit (no base): make the selection explicit in the URL, by default compare vs
+    # the first 4 technology scenarios. With a base, an empty selection stays empty
+    if not base_uuid:
+        if not n_uuids:
+            n_scenarios = [s for s in tech_scenarios if s.pk != base_scenario.pk][:4]
         query = {
             "base": base_scenario.internal_id,
             "scenario": [s.internal_id for s in n_scenarios],
@@ -962,7 +979,6 @@ def scenario_comparison(request, project_internal_id: UUID):
     # data for the Flächenübersicht map: areas of all compared scenarios and their metrics
     area_map = area_map_data(
         [display.scenario for display in [base] + rows],
-        request.user,
         colors={
             display.scenario.internal_id: display.color or COMPARISON_FALLBACK_COLOR
             for display in [base] + rows
@@ -992,7 +1008,9 @@ def scenario_results(request, scenario_internal_id: UUID):
         # scenario not simulated yet
         raise Http404() from err
     result_data = result.resultdata_set.all()
-    area_map = area_map_data([scenario], request.user, extra_properties=area_components)
+    area_map = area_map_data(
+        [scenario], extra_properties=partial(area_components, user=request.user)
+    )
     grid_type_summaries: dict[str, GridTypeSummary] = dict()
     for grid_type in Grid.CarrierChoices:
         grids_of_type = scenario.grid_set.filter(carrier=grid_type)
