@@ -1,0 +1,299 @@
+{% extends "core/base_management.html" %}
+{% load static %}
+
+{% block title %}Szenarienvergleich – ENETRA{% endblock title %}
+
+{% block extraHead %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'js/map_utils.js' %}"></script>
+    <script src="{% static 'js/choropleth.js' %}"></script>
+    <script src="{% static 'js/base_map.js' %}"></script>
+    <script src="{% static 'ports/area_map.js' %}"></script>
+{% endblock extraHead %}
+
+{% block mainContent %}
+    <main class="px-6 lg:px-12 py-12 flex-1">
+      <div class="max-w-[1344px] mx-auto w-full flex flex-col gap-8">
+
+        <!-- Back link -->
+        <a class="select-none flex items-center gap-2 w-fit text-slate-500 hover:text-slate-800 transition-colors duration-150" href="{% url 'core:project_overview' project.internal_id %}">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span class="text-sm font-semibold">Zum Projekt</span>
+        </a>
+
+        <!-- Page Header -->
+        <div class="select-none flex items-end justify-between gap-8">
+          <div class="flex flex-col gap-1">
+            <h1 class="text-[32px] leading-normal text-slate-800">
+          <span class="font-bold">Szenarienvergleich: </span><span class="font-light">{{project.name|default:"Kein Projektname"}}</span>
+            </h1>
+          </div>
+          <div class="flex gap-2 items-center shrink-0">
+            <button class="select-none px-6 py-2 text-cyan-700 rounded-full outline outline-1 outline-offset-[-1px] outline-cyan-700 hover:bg-cyan-700 hover:text-white transition-colors duration-150 flex items-center gap-2 cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span class="text-sm font-semibold">CSV</span>
+            </button>
+            <button class="select-none px-6 py-2 bg-cyan-700 hover:bg-cyan-800 transition-colors duration-150 rounded-full flex items-center gap-2 cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4 text-white"></i>
+              <span class="text-sm font-semibold text-white">PDF herunterladen</span>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Scenarios selection -->
+        {{ scenario_selection|json_script:"scenario-selection" }}
+        <div class="pb-8 border-b border-slate-300 self-stretch flex flex-col gap-2"
+          x-data="{
+            open: false,
+            allScenarios: JSON.parse(document.getElementById('scenario-selection').textContent).all,
+            selected: JSON.parse(document.getElementById('scenario-selection').textContent).selected,
+            get selectedScenarios() { return this.allScenarios.filter(s => this.selected.includes(s.id)); },
+            get availableScenarios() { return this.allScenarios.filter(s => !this.selected.includes(s.id)); },
+            add(id) {
+              this.open = false;
+              if (this.selected.length >= 10) return;
+              this.selected.push(id);
+              this.submit();
+            },
+            remove(id) {
+              this.selected = this.selected.filter(i => i !== id);
+              this.submit();
+            },
+            // wait for x-for to render the hidden inputs, then reload <main> via htmx
+            // not $refs: it resolves from the clicked button, which x-for has already removed
+            submit() { this.$nextTick(() => document.getElementById('scenario-form').requestSubmit()); },
+            init() { this.$nextTick(() => lucide.createIcons()); this.$watch('selected', () => this.$nextTick(() => lucide.createIcons())); },
+          }">
+          <form id="scenario-form" class="hidden"
+                hx-get="{% url 'ports:vergleich' project.internal_id %}"
+                hx-target="main"
+                hx-select="main"
+                hx-push-url="true">
+            <input type="hidden" name="base" value="{{ base.scenario.internal_id }}">
+            <template x-for="id in selected" :key="id">
+              <input type="hidden" name="scenario" :value="id">
+            </template>
+          </form>
+          <div class="self-stretch flex items-center gap-2">
+            <div class="text-slate-800 text-sm font-semibold">Szenarien zu vergleichen</div>
+          </div>
+          <div class="text-slate-500 text-xs font-normal">Maximal 10 Szenarien können gleichzeitig verglichen werden. Ist-Zustand ist als Referenz fixiert.</div>
+          <div class="self-stretch pt-2 flex flex-wrap items-center gap-2">
+
+            <!-- Selected scenario chips -->
+            <template x-for="s in selectedScenarios" :key="s.id">
+              <div class="px-3 py-1 bg-white rounded outline outline-1 outline-offset-[-1px] outline-slate-300 flex justify-center items-center gap-2">
+                <div class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: s.color }"></div>
+                <div class="text-slate-800 text-sm font-medium" x-text="s.name"></div>
+                <button @click="remove(s.id)" x-show="selected.length > 1" class="cursor-pointer text-slate-400 hover:text-slate-700 transition-colors duration-150">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </template>
+
+            <!-- Add scenario dropdown -->
+            <div class="relative" @click.outside="open = false">
+              <button @click="open = !open" :disabled="selected.length >= 10"
+                class="select-none px-6 py-2 text-cyan-700 rounded-full outline outline-1 outline-offset-[-1px] outline-cyan-700 hover:bg-cyan-700 hover:text-white transition-colors duration-150 flex justify-center items-center gap-3 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span class="text-sm font-bold">Szenario hinzufügen</span>
+              </button>
+              <div x-show="open" x-cloak
+                class="absolute left-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-10 py-1 min-w-[200px]">
+                <template x-if="availableScenarios.length === 0">
+                  <div class="px-4 py-2 text-sm text-slate-400">Keine weiteren Szenarien</div>
+                </template>
+                <template x-for="s in availableScenarios" :key="s.id">
+                  <button @click="add(s.id)"
+                    class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: s.color }"></div>
+                    <span x-text="s.name"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Comparison table -->
+        <div class="self-stretch flex flex-col gap-4"
+          x-data="{ view: 'table', menuOpen: false }">
+          <div class="self-stretch flex justify-between items-center">
+            <div class="text-slate-800 text-base font-bold uppercase">Übersicht</div>
+            <div class="h-11 py-2 flex items-center gap-2">
+              <button @click="view = 'table'"
+                :class="view === 'table' ? 'text-slate-800 bg-slate-200' : 'bg-white text-slate-500 hover:bg-slate-100'"
+                class="select-none px-3 py-1.5 rounded-[100px] flex justify-center items-center gap-2.5 transition-colors duration-150 cursor-pointer">
+                <i data-lucide="sheet" class="w-4 h-4"></i>
+                <div class="text-sm font-semibold">Tabellenansicht</div>
+              </button>
+              <button @click="view = 'chart'"
+                :class="view === 'chart' ? 'text-slate-800 bg-slate-200' : 'bg-white text-slate-500 hover:bg-slate-100'"
+                class="select-none px-3 py-1.5 rounded-[100px] flex justify-center items-center gap-2.5 transition-colors duration-150 cursor-pointer">
+                <i data-lucide="chart-line" class="w-4 h-4"></i>
+                <div class="text-sm font-semibold">Grafikansicht</div>
+              </button>
+            </div>
+            <div class="relative" @click.outside="menuOpen = false">
+              <button @click="menuOpen = !menuOpen" class="select-none cursor-pointer text-slate-400 hover:text-slate-600 transition-colors duration-150">
+                <i data-lucide="ellipsis" class="w-5 h-5"></i>
+              </button>
+              <div x-show="menuOpen" x-cloak
+                class="absolute right-0 top-full mt-1 bg-white rounded-[4px] shadow-[0px_4px_6px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-slate-200 z-10 py-1 w-48">
+                <button @click="menuOpen = false" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
+                  <i data-lucide="download" class="w-4 h-4 shrink-0"></i> CSV herunterladen
+                </button>
+                <button @click="menuOpen = false" class="select-none w-full text-left px-4 py-2 text-sm text-slate-800 hover:bg-slate-50 transition-colors duration-150 flex items-center gap-3">
+                  <i data-lucide="table" class="w-4 h-4 shrink-0"></i> Excel herunterladen
+                </button>
+              </div>
+            </div>
+          </div>
+          <!-- Grafikansicht placeholder -->
+          <div x-show="view === 'chart'" x-cloak class="self-stretch p-12 bg-white rounded-lg outline outline-1 outline-offset-[-1px] outline-slate-200 shadow-[0px_1px_4px_0px_rgba(0,0,0,0.10)] flex flex-col items-center justify-center gap-4 text-slate-400">
+            <i data-lucide="chart-line" class="w-10 h-10"></i>
+            <p class="text-sm font-semibold">Grafikansicht – Diagramme folgen</p>
+          </div>
+
+          <div x-show="view === 'table'" class="self-stretch rounded-lg outline outline-1 outline-slate-300 overflow-hidden">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-100 border-b border-slate-300 text-slate-500 font-bold uppercase">
+                <tr>
+                  <th scope="col" class="p-4 w-96">Szenario</th>
+                  <th scope="col" class="p-4">CO₂ (<span class="normal-case">t/a</span>)</th>
+                  <th scope="col" class="p-4">Energiekosten (<span class="normal-case">Tsd. €/a</span>)</th>
+                  <th scope="col" class="p-4">Eigenversorgung (%)</th>
+                  <th scope="col" class="p-4">Investition (<span class="normal-case">Tsd. €</span>)</th>
+                  <th scope="col" class="p-4">Zielerreichung</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-300">
+                {% partialdef table-row %}
+                  <tr class="{% if is_base %}bg-slate-50 text-slate-500{% else %}bg-white text-slate-800{% endif %}">
+                    <th scope="row" class="p-4 font-bold">
+                      <div class="flex items-center gap-2">
+                        {% if is_base %}
+                          <span>{{ row.scenario.name }}</span>
+                          <span class="px-2 py-0.5 bg-slate-200 rounded text-xs uppercase">Basis</span>
+                        {% else %}
+                          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ row.color }}"></span>
+                          <span>{{ row.scenario.name }}</span>
+                        {% endif %}
+                      </div>
+                    </th>
+                    <td class="p-4">
+                      <div class="flex items-center gap-2">
+                        {{ row.summary.co2_annual|floatformat:0|default:"—" }}
+                        {% if "co2_annual" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                      </div>
+                    </td>
+                    <td class="p-4">
+                      <div class="flex items-center gap-2">
+                        {{ row.summary.costs_energy_annual|floatformat:0|default:"—" }}
+                        {% if "costs_energy_annual" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                      </div>
+                    </td>
+                    <td class="p-4">
+                      <div class="flex items-center gap-2">
+                        {{ row.summary.self_sufficiency|floatformat:0|default:"—" }}
+                        {% if "self_sufficiency" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                      </div>
+                    </td>
+                    <td class="p-4">
+                      <div class="flex items-center gap-2">
+                        {{ row.costs_invest_thousands|floatformat:0|default:"—" }}
+                        {% if "costs_invest" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                      </div>
+                    </td>
+                    <td class="p-4">
+                      <div class="flex items-center gap-2">
+                        {{ row.target_date|date:"m.Y"|default:"—" }}
+                        {% if "target_date" in row.best %}<i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>{% endif %}
+                      </div>
+                    </td>
+                  </tr>
+                {% endpartialdef %}
+                {% with row=base is_base=True %}
+                  {% partial table-row %}
+                {% endwith %}
+                {% for row in rows %}
+                  {% partial table-row %}
+                {% endfor %}
+              </tbody>
+            </table>
+            <div class="p-4 bg-slate-100 border-t border-slate-300 flex items-center gap-3">
+              <i data-lucide="star" class="w-4 h-4 text-emerald-500"></i>
+              <div class="text-slate-500 text-xs font-normal">Bester Wert je Spalte</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Flächenübersicht -->
+        <c-flaechen-uebersicht.index :area_map_data="area_map_data">
+          <!-- Side panel: scenario selection. Metric changes come from the dropdown of the card -->
+          <div class="w-[351px] shrink-0 border-l border-slate-200 p-6 flex flex-col gap-4 rounded-br-lg"
+            x-data="{
+              data: JSON.parse(document.getElementById('area-map-data').textContent),
+              metrics: AREA_METRICS,
+              metric: DEFAULT_AREA_METRIC,
+              active: null,
+              init() {
+                this.active = defaultAreaMapScenario(this.data)?.id ?? null;
+                this.$watch('active', id => document.dispatchEvent(new CustomEvent('area-map-change', { detail: { scenario: id } })));
+              },
+              hasValues(s) { return Object.keys(s.metrics[this.metric] ?? {}).length > 0; },
+              total(s) { return Object.values(s.metrics[this.metric] ?? {}).reduce((a, b) => a + b, 0); },
+              get maxTotal() { return Math.max(0, ...this.data.scenarios.map(s => this.total(s))); },
+            }"
+            @area-map-change.document="if ($event.detail.metric) metric = $event.detail.metric">
+            <span class="select-none text-sm font-semibold text-slate-800" x-text="'Gesamte ' + metrics[metric].label"></span>
+            <div class="flex flex-col gap-4">
+              <template x-for="s in data.scenarios" :key="s.id">
+                <div class="flex items-center gap-4 cursor-pointer" @click="active = s.id">
+                  <!-- Radio button -->
+                  <div class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors duration-150"
+                    :style="active === s.id ? { borderColor: s.color } : { borderColor: '#CBD5E1' }">
+                    <div class="w-2 h-2 rounded-full transition-all duration-150"
+                      :style="active === s.id ? { backgroundColor: s.color } : { backgroundColor: 'transparent' }"></div>
+                  </div>
+                  <!-- Label + bar -->
+                  <div class="flex-1 flex flex-col gap-2 min-w-0">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="text-sm text-slate-800 truncate">
+                        <span x-text="s.name"></span>
+                        <span x-show="s.is_base" class="text-slate-500">(Basis)</span>
+                      </span>
+                      <span class="text-sm font-semibold text-slate-800 whitespace-nowrap shrink-0">
+                        <template x-if="hasValues(s)">
+                          <span><span x-text="formatMWh(total(s))"></span> <span class="font-normal text-slate-500">MWh</span></span>
+                        </template>
+                        <template x-if="!hasValues(s)">
+                          <span class="font-normal text-slate-500">keine Daten</span>
+                        </template>
+                      </span>
+                    </div>
+                    <div class="relative h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                    <!-- Bar plot of Scenario Metric vs maxTotal of all scenarios -->
+                      <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-150"
+                        :style="{ backgroundColor: s.color, width: (maxTotal > 0 ? total(s) * 100 / maxTotal : 0) + '%' }"></div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </c-flaechen-uebersicht.index>
+
+      </div>
+    </main>
+
+    <script>
+     myMap= mountMap('flaechen-map', el => showAreaMap(el, JSON.parse(document.getElementById('area-map-data').textContent), {
+        cartoApiToken: '{{ CARTO_API_TOKEN|escapejs }}',
+        colorBy: 'scenario',
+      }));
+    </script>
+{% endblock mainContent %}

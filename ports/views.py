@@ -1,11 +1,15 @@
 import inspect
-import json
 import logging
 import traceback
 from collections.abc import Iterable
+from dataclasses import asdict
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import datetime
 from datetime import timedelta
+from functools import partial
 from itertools import chain
+from typing import ClassVar
 from uuid import UUID
 from uuid import uuid4
 
@@ -52,6 +56,14 @@ from guardian.utils import clean_orphan_obj_perms
 from core.models import Invite
 from core.views import ensure_project_rights
 from ports.models import update_scenario_post_save
+from ports.results import GridTypeSummary
+from ports.results import ScenarioSummary
+from ports.results import SingleGridSummary
+from ports.results import area_components
+from ports.results import area_map_data
+from ports.results import grid_summary
+from ports.results import merge_grid_summaries_and_add_percent
+from ports.results import scenario_summary
 from ports.util import get_items_to_be_deleted
 
 from . import models  # needed to get all component classes
@@ -842,6 +854,149 @@ def start_solver(request, scenario_internal_id: UUID):
     return JsonResponse({"celery_task_id": celery_task.task_id})
 
 
+COMPARISON_COLORS = ["#3B82F6", "#4ADE80", "#FBBF24", "#F97316", "#A855F7", "#EC4899"]
+# color for compared scenarios which are not technology scenarios
+COMPARISON_FALLBACK_COLOR = "#94A3B8"
+
+
+@dataclass
+class ScenarioSummaryDisplay:
+    """One row of the scenario comparison table: a scenario, its ScenarioSummary and
+    display data
+    """
+
+    KPIS: ClassVar[dict[str, bool]] = {
+        "co2_annual": True,
+        "costs_energy_annual": True,
+        "self_sufficiency": False,
+        "costs_invest": True,
+    }
+    """ScenarioSummary field name -> True if a lower value is better"""
+
+    scenario: Scenario
+    summary: ScenarioSummary
+    color: str | None = None
+    """Color of the scenario in the comparison (None for the base scenario)"""
+    best: set[str] = dataclass_field(default_factory=set)
+    """KPIS keys for which this scenario has the best value of all compared scenarios"""
+    target_date: datetime | None = None
+    """Date at which the scenario reaches its target. TODO: not computed yet"""
+
+    @property
+    def costs_invest_thousands(self) -> float:
+        """Investment costs in Tsd. €"""
+        return self.summary.costs_invest / 1000
+
+    @classmethod
+    def mark_best_values(cls, displays: list["ScenarioSummaryDisplay"]):
+        """Add the KPI name to `best` of the display(s) with the best value per KPI"""
+        for kpi, lower_is_better in cls.KPIS.items():
+            values = [v for d in displays if (v := getattr(d.summary, kpi)) is not None]
+            if not values:
+                continue
+            best = min(values) if lower_is_better else max(values)
+            for d in displays:
+                if getattr(d.summary, kpi) == best:
+                    d.best.add(kpi)
+
+
+def _parse_uuids(values: list[str]) -> list[UUID]:
+    """The valid UUIDs of `values`, malformed values are dropped"""
+    uuids = []
+    for value in values:
+        try:
+            uuids.append(UUID(value))
+        except ValueError:
+            continue
+    return uuids
+
+
+@login_required()
+def scenario_comparison(request, project_internal_id: UUID):
+    project = get_object_or_404(Project, internal_id=project_internal_id)
+    if not has_authorization(project, request.user, "details"):
+        return HttpResponseForbidden()
+    if not project.scenario_set.exists():
+        return HttpResponse("Es existieren noch keine Szenarios zum vergleichen")
+
+    # which scenarios should be compared?
+    # there is one base scenarios compared vs multiple other scenarios of the same project
+    base_uuid = request.GET.get("base")
+    if base_uuid:
+        if not (parsed := _parse_uuids([base_uuid])):
+            raise Http404("Ungültiges Basisszenario")
+        base_scenario = get_object_or_404(Scenario, project=project, internal_id=parsed[0])
+    else:
+        base_scenario = project.baseline_scenario()
+
+    tech_scenarios = list(project.technology_scenarios())
+    # uuids of scenarios to compare against, malformed ones are ignored
+    n_uuids = _parse_uuids(request.GET.getlist("scenario"))
+    # the base scenario is never compared against itself
+    n_scenarios = list(
+        Scenario.objects.filter(project=project, internal_id__in=n_uuids).exclude(
+            pk=base_scenario.pk
+        )
+    )
+    # first visit (no base): make the selection explicit in the URL, by default compare vs
+    # the first 4 technology scenarios. With a base, an empty selection stays empty
+    if not base_uuid:
+        if not n_uuids:
+            n_scenarios = [s for s in tech_scenarios if s.pk != base_scenario.pk][:4]
+        query = {
+            "base": base_scenario.internal_id,
+            "scenario": [s.internal_id for s in n_scenarios],
+        }
+        return redirect(reverse("ports:vergleich", args=[project.internal_id], query=query))
+
+    # fixed color per technology scenario, so a scenario keeps its color across selections
+    colors = {
+        s.internal_id: COMPARISON_COLORS[i % len(COMPARISON_COLORS)]
+        for i, s in enumerate(tech_scenarios)
+    }
+
+    # TODO: pass the scenario's result_data once scenario_summary computes real values
+    base = ScenarioSummaryDisplay(base_scenario, scenario_summary(base_scenario, None))
+    rows = [
+        ScenarioSummaryDisplay(
+            scenario,
+            scenario_summary(scenario, None),
+            color=colors.get(scenario.internal_id, COMPARISON_FALLBACK_COLOR),
+        )
+        for scenario in n_scenarios
+    ]
+    ScenarioSummaryDisplay.mark_best_values(rows + [base])
+
+    # data for the Alpine scenario selection
+    scenario_selection = {
+        "all": [
+            {"id": str(s.internal_id), "name": s.name, "color": colors[s.internal_id]}
+            for s in tech_scenarios
+        ],
+        "selected": [str(s.internal_id) for s in n_scenarios],
+    }
+
+    # data for the Flächenübersicht map: areas of all compared scenarios and their metrics
+    area_map = area_map_data(
+        [display.scenario for display in [base] + rows],
+        colors={
+            display.scenario.internal_id: display.color or COMPARISON_FALLBACK_COLOR
+            for display in [base] + rows
+        },
+        base=base_scenario,
+    )
+
+    context = dict(
+        base=base,
+        rows=rows,
+        project=project,
+        scenario_selection=scenario_selection,
+        area_map_data=area_map,
+    )
+    response = render(request, "ports/szenarienvergleich.html", context)
+    return response
+
+
 @login_required()
 def scenario_results(request, scenario_internal_id: UUID):
     scenario = get_object_or_404(Scenario, internal_id=scenario_internal_id)
@@ -853,80 +1008,28 @@ def scenario_results(request, scenario_internal_id: UUID):
         # scenario not simulated yet
         raise Http404() from err
     result_data = result.resultdata_set.all()
-    # get areas information (geometry, components)
-    areas = [
-        {
-            "name": area.name,
-            "geom": json.loads(area.geom.json),
-            "components": {
-                str(model_qs.model._meta.verbose_name): [
-                    {
-                        "name": c.name,
-                        "power": c.power_kw,
-                    }
-                    for c in model_qs.order_by("id")
-                ]
-                for model_qs in area.get_all_components()
-                # storage has no power_kw
-                if model_qs.model is not Storage and model_qs.exists()
-            },
-        }
-        for area in scenario.area_set.filter(geom__isnull=False)
-        if has_authorization(area, request.user, "view")
+    area_map = area_map_data(
+        [scenario], extra_properties=partial(area_components, user=request.user)
+    )
+    grid_type_summaries: dict[str, GridTypeSummary] = dict()
+    for grid_type in Grid.CarrierChoices:
+        grids_of_type = scenario.grid_set.filter(carrier=grid_type)
+        grid_internal_ids = grids_of_type.values("internal_id")
+        grids: list[SingleGridSummary] = list()
+        for grid in grids_of_type:
+            if not has_authorization(grid, request.user, "view"):
+                continue
+            single_grid_summary = grid_summary(grid, result_data, grid_internal_ids)
+            # None for stale result data
+            if single_grid_summary is not None:
+                grids.append(single_grid_summary)
+        if grids:
+            grid_type_summaries[grid_type] = merge_grid_summaries_and_add_percent(grids)
+
+    # root grids of all carriers for the grid connection chart
+    root_grids = [
+        asdict(g) for summary in grid_type_summaries.values() for g in summary.grids if g.is_root
     ]
-    # gather electricity generation
-    electric_grids = scenario.grid_set.filter(carrier=Grid.CarrierChoices.ELECTRICITY)
-    electric_grid_internal_ids = electric_grids.values("internal_id")
-    grids = list()  # TODO: add other grids
-    for grid in electric_grids:
-        if not has_authorization(grid, request.user, "view"):
-            continue
-        # find all sources of electricity (from_node=not grid, to_node=grid)
-        sources = result_data.filter(attribute="flow", to_node=grid.internal_id).exclude(
-            from_node__in=electric_grid_internal_ids
-        )
-        is_root = grid.connected_to is None
-        gc_timeseries = None
-        gc_peak_power = None
-        if is_root:
-            from_gc = (
-                result_data.filter(attribute="flow", from_node=None, to_node=grid.internal_id)
-                .first()
-                .value
-            )
-            to_gc = result_data.filter(
-                attribute="flow", from_node=grid.internal_id, to_node=None
-            ).first()
-            if to_gc is not None:
-                to_gc = to_gc.value
-                gc_timeseries = [a - b for a, b in zip(to_gc, from_gc, strict=False)]
-            else:
-                gc_timeseries = from_gc
-            gc_peak_power = max(gc_timeseries)
-        grids.append(
-            {
-                "name": grid.name,
-                "generation": round(sum([sum(s.value) for s in sources])),
-                "peak_power": gc_peak_power,
-                "areas": ", ".join([a.name for a in grid.areas.all()]),
-                "is_root": is_root,
-                "gc_ts": gc_timeseries,
-            }
-        )
-    total_generation = sum([g["generation"] for g in grids])
-    for v in grids:
-        if total_generation > 0:
-            v["percent"] = round(v["generation"] * 100 / total_generation)
-        else:
-            v["percent"] = 0
-    # total peak power: max of aggregated GC power
-    gc_all_ts = [grid["gc_ts"] for grid in grids if grid["is_root"]]
-    gc_sum_ts = map(sum, zip(*gc_all_ts, strict=True))
-    try:
-        total_peak_power = max(gc_sum_ts)
-    except ValueError:
-        # there may be no timeseries (no permission to view any)
-        total_peak_power = 0
 
     timeindex = result_data.get(attribute="timeindex").value
     timeindex = [timezone.datetime.fromtimestamp(t).isoformat() for t in timeindex]
@@ -935,12 +1038,10 @@ def scenario_results(request, scenario_internal_id: UUID):
         "scenario": scenario,
         "project": scenario.project,
         "result": result,
-        "carto_api_token": settings.CARTO_API_TOKEN,
-        "areas": areas,
-        "grids": grids,
+        "area_map_data": area_map,
+        "root_grids": root_grids,
         "time": timeindex,
-        "generation": {"electricity": total_generation},
-        "total_peak_power": total_peak_power,
+        "grid_type_summaries": grid_type_summaries,
     }
     return render(request, template_name="ports/ergebnisse.html", context=context)
 

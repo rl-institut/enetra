@@ -1,0 +1,13 @@
+{% comment %}
+"Alles anzeigen" button: zooms a map to all its elements.
+onclick: JS calling the map's fitToElements(), e.g. "myMap.fitToElements()" in the editor or
+"document.getElementById('flaechen-map')._baseMap.fitToElements()" for a BaseMap.
+{% endcomment %}
+<c-vars onclick class="" />
+<button type="button"
+        onclick="{{ onclick }}"
+        class="flex items-center gap-[8px] text-[#1e293b] text-sm font-normal hover:text-[#64748b] transition-colors {{ class }}"
+        title="Auf alle Elemente zoomen">
+  <i data-lucide="maximize" class="w-4 h-4 shrink-0"></i>
+  <span>Alles anzeigen</span>
+</button>

@@ -1,0 +1,20 @@
+{% comment %}
+Popup content of an area on the read-only maps: its components grouped by type.
+components: {verbose type name: [{"name": ..., "power": ...}]}
+{% endcomment %}
+<c-vars :components="{}" />
+<div class="flex flex-col gap-2 text-sm text-slate-800">
+    {% for component_type, items in components.items %}
+        <div>
+            <span class="font-semibold">{{ component_type }}</span>
+            <ul class="list-[circle] ml-4">
+                {% for component in items %}
+                    <li>
+                        {{ component.name }}
+                        {% if component.power is not None %}: {{ component.power }} kW{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endfor %}
+</div>

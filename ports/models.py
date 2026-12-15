@@ -106,6 +106,17 @@ class Project(models.Model):
             prefetch_projects_users([self])
         return self._users_cache
 
+    def baseline_scenario(self) -> "Scenario | None":
+        """The first created scenario of the project, None if there are no scenarios"""
+        return self.scenario_set.order_by("id").first()
+
+    def technology_scenarios(self) -> "models.QuerySet[Scenario]":
+        """All scenarios except the baseline, in creation order"""
+        baseline = self.baseline_scenario()
+        if baseline is None:
+            return self.scenario_set.none()
+        return self.scenario_set.order_by("id").exclude(id=baseline.id)
+
 
 class Scenario(models.Model):
     # Instance which bundles ScenarioItems
