@@ -49,6 +49,8 @@
             this.querySelectorAll('.lucide').forEach(i => i.classList.toggle('hidden'));
             this.style.pointerEvents = 'none';
             this.setAttribute('aria-disabled', 'true');
+          } else {
+            alert(event.detail.xhr.responseText);
           }
           "
       >
