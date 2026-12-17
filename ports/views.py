@@ -45,6 +45,7 @@ from django.utils.decorators import method_decorator
 from django.utils.formats import number_format
 from django.utils.http import urlsplit
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 from django.views.generic import View
 from guardian.shortcuts import assign_perm
 from guardian.shortcuts import get_objects_for_user
@@ -1922,6 +1923,8 @@ def remove_project_invite(request: HttpRequest, signed_invite_id: str) -> HttpRe
     return JsonResponse({"status": "success", "message": "Invite removed"}, status=200)
 
 
+@login_required()
+@require_POST
 def resend_project_invite(request: HttpRequest, signed_invite_id: str) -> HttpResponse:
     """Resend a pending (not-yet-accepted) invite, identified by its signed id."""
     invite_id = int(signing.loads(signed_invite_id, salt="invite_id"))
@@ -1932,6 +1935,8 @@ def resend_project_invite(request: HttpRequest, signed_invite_id: str) -> HttpRe
     project = Project.objects.get(internal_id=internal_id)
     if not request.user.is_superuser and request.user != project.manager:
         return HttpResponseForbidden("Not Allowed")
+    if invite.uses >= invite.max_uses:
+        return HttpResponseBadRequest("Invite already used")
 
     email = invite.payload["email"]
 

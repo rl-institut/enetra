@@ -235,7 +235,8 @@ def user_rights_view(
     for invite in invites:
         # hacky solution. Negative ids will not collide with users from db
         # also the user is mapped directly to the invite
-        user = User(email=invite.payload["email"], id=-invite.id)
+        email = invite.payload["email"]
+        user = User(username=email, email=email, id=-invite.id)
         user.active = False
         users[invite.payload["role"]].add(user)
 
