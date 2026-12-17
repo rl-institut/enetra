@@ -123,6 +123,11 @@ urlpatterns = [
         name="api_remove_project_user",
     ),
     path(
+        "api/<str:signed_invite_id>/resend_project_invite/",
+        views.resend_project_invite,
+        name="api_resend_project_invite",
+    ),
+    path(
         "api/<str:signed_invite_id>/remove_project_invite/",
         views.remove_project_invite,
         name="api_remove_project_invite",

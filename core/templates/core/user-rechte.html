@@ -11,7 +11,7 @@
         <!-- Page Header -->
         <div class="select-none flex flex-col gap-2">
           <h1 class="text-[40px] font-bold leading-normal text-slate-800">Nutzer</h1>
-          <p class="text-base text-slate-500">Zugriffsrechte für das Projekt <a href='{% url 'core:project_overview' project.internal_id %}' title="Zurück zur Projekt-Ubersicht">{{project.name}}</a></p>
+          <p class="text-base text-slate-500">Zugriffsrechte für das Projekt <a class="text-sm font-bold text-cyan-700" href='{% url 'core:project_overview' project.internal_id %}' title="Zurück zur Projekt-Übersicht">{{project.name}}</a></p>
         </div>
 
         <!-- Invite + Table -->
@@ -55,13 +55,13 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
               {% for user in users.manager %}
-              {% include "core/partials/user_row.html" with user=user role='manager' active=user.active delete_url=delete_urls|get_item:user %}
+              {% include "core/partials/user_row.html" with user=user role='manager' active=user.active delete_url=delete_urls|get_item:user invite_url=invite_urls|get_item:user %}
               {% endfor %}
               {% for user in users.editor %}
-                {% include "core/partials/user_row.html" with user=user role='editor' active=user.active delete_url=delete_urls|get_item:user %}
+                {% include "core/partials/user_row.html" with user=user role='editor' active=user.active delete_url=delete_urls|get_item:user invite_url=invite_urls|get_item:user %}
               {% endfor %}
               {% for user in users.observer %}
-                {% include "core/partials/user_row.html" with user=user role='observer' active=user.active delete_url=delete_urls|get_item:user %}
+                {% include "core/partials/user_row.html" with user=user role='observer' active=user.active delete_url=delete_urls|get_item:user invite_url=invite_urls|get_item:user %}
               {% endfor %}
                     {% comment %}
 

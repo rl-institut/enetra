@@ -6,7 +6,7 @@
       <span class="font-semibold text-slate-800">{{user.first_name}} {{user.last_name}}</span>
 
       {% else  %}
-      <span class="font-semibold text-slate-800">{{user.email}}</span>
+      <span class="font-semibold text-slate-800">{{user.username}}</span>
       {% endif %}
     </div>
   </td>
@@ -33,20 +33,44 @@
     {% endif %}
   </td>
   <td class="px-6 py-4">
-    {% if delete_url %}
     <div class="flex justify-end">
+      {% if not active and invite_url %}
+      <a
+        title="Einladung erneut versenden"
+        href='#'
+        type='button'
+        class="select-none cursor-pointer text-slate-400 hover:text-red-500 transition-colors duration-150"
+        hx-post='{{invite_url}}'
+        hx-swap='none'
+        hx-disabled-elt="this"
+        hx-on::after-request="
+          if (event.detail.successful) {
+            // success: show green tick mark and disable further clicks
+            this.querySelectorAll('.lucide').forEach(i => i.classList.toggle('hidden'));
+            this.style.pointerEvents = 'none';
+            this.setAttribute('aria-disabled', 'true');
+          } else {
+            alert(event.detail.xhr.responseText);
+          }
+          "
+      >
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        <i data-lucide="check" color="green" class="w-4 h-4 hidden"></i>
+      </a>
+      {% endif %}
+      {% if delete_url %}
       <a
         title="Nutzer aus Projekt entfernen"
         href='{{delete_url}}'
         type='button'
         hx-post='{{delete_url}}'
-        hx-confirm="Wills du den Nutzer und all seine Flächen und Komponenten wirklich löschen?"
+        hx-confirm="Soll {{ user.username }} und all seine Flächen und Komponenten wirklich gelöscht werden?"
         hx-swap='none'
         hx-on::after-request="htmx.ajax('GET', location.href, {target: 'body', swap: 'outerHTML'})"
         class="select-none cursor-pointer text-slate-400 hover:text-red-500 transition-colors duration-150">
         <i data-lucide="trash-2" class="w-4 h-4"></i>
       </a>
+      {% endif %}
     </div>
-    {% endif %}
   </td>
 </tr>
